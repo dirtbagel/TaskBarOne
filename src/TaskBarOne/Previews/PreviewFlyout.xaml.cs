@@ -1,0 +1,242 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using ManagedShell.WindowsTasks;
+using TaskBarOne.Tasks;
+
+namespace TaskBarOne.Previews;
+
+/// <summary>
+/// Live previews of an app's windows, shown above its icon on hover. The previews are DWM thumbnails:
+/// the compositor draws each window's live content straight into this window, so it costs almost nothing.
+/// </summary>
+public partial class PreviewFlyout : Window
+{
+    private readonly Dictionary<ApplicationWindow, IntPtr> _thumbnails = new();
+    private BarItem? _item;
+    private FrameworkElement? _anchor;
+    private IntPtr _hwnd;
+
+    public PreviewFlyout()
+    {
+        InitializeComponent();
+        SourceInitialized += (_, _) => SetUpWindow();
+        Cards.LayoutUpdated += (_, _) => { if (IsVisible) UpdateThumbnails(); };
+        SizeChanged += (_, _) => Reposition();
+    }
+
+    public BarItem? Item => _item;
+
+    public void ShowFor(BarItem item, FrameworkElement anchor)
+    {
+        if (_item != item)
+        {
+            if (_item is not null) _item.PropertyChanged -= OnItemChanged;
+            _item = item;
+            _item.PropertyChanged += OnItemChanged;
+        }
+        _anchor = anchor;
+        LoadCards();
+
+        if (!IsVisible) Show();
+        Reposition();
+    }
+
+    public void HideNow()
+    {
+        if (_item is not null) _item.PropertyChanged -= OnItemChanged;
+        _item = null;
+        ClearThumbnails();
+        Cards.ItemsSource = null;
+        Hide();
+    }
+
+    private void OnItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_item is null) return;
+        if (!_item.IsRunning)
+        {
+            HideNow();
+            return;
+        }
+        LoadCards();
+    }
+
+    private void LoadCards()
+    {
+        if (_item is null) return;
+        var windows = _item.Windows;
+        var current = Cards.ItemsSource as List<PreviewCard>;
+
+        // Only rebuild when the set of windows changed, so hovering doesn't flicker on every title tick.
+        if (current is not null && current.Select(c => c.Window).SequenceEqual(windows))
+        {
+            foreach (var card in current) card.Refresh();
+            return;
+        }
+
+        ClearThumbnails();
+        Cards.ItemsSource = windows.Select(w => new PreviewCard(w)).ToList();
+    }
+
+    // ---- Placement: centred above the icon, kept on the icon's monitor ----
+
+    private void Reposition()
+    {
+        if (_anchor is null || _hwnd == IntPtr.Zero || PresentationSource.FromVisual(_anchor) is null) return;
+
+        var topLeft = _anchor.PointToScreen(new Point(0, 0));
+        var bottomRight = _anchor.PointToScreen(new Point(_anchor.ActualWidth, _anchor.ActualHeight));
+
+        // Use WPF's size: the native window rectangle can lag a layout pass behind when the content grows.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
+        if (w == 0 || h == 0) return;
+
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfo(MonitorFromPoint(new POINT { X = (int)topLeft.X, Y = (int)topLeft.Y }, 2), ref info);
+        var work = info.rcWork;
+
+        int gap = (int)(8 * VisualTreeHelper.GetDpi(this).DpiScaleY);
+        int x = (int)((topLeft.X + bottomRight.X) / 2 - w / 2.0);
+        x = Math.Clamp(x, work.Left + gap, Math.Max(work.Left + gap, work.Right - w - gap));
+        int y = (int)topLeft.Y - h - gap;
+        if (y < work.Top) y = (int)bottomRight.Y + gap; // bar at the top of the screen
+
+        SetWindowPos(_hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    // ---- Thumbnails ----
+
+    private void UpdateThumbnails()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+        foreach (var host in FindHosts(Cards))
+        {
+            if (host.Tag is not ApplicationWindow window || !host.IsVisible) continue;
+
+            if (!_thumbnails.TryGetValue(window, out IntPtr thumb))
+            {
+                if (DwmRegisterThumbnail(_hwnd, window.Handle, out thumb) != 0) continue;
+                _thumbnails[window] = thumb;
+            }
+
+            // Fit the window's shape inside the host rectangle, centred.
+            var origin = host.TransformToAncestor(this).Transform(new Point(0, 0));
+            double hostW = host.ActualWidth * scale, hostH = host.ActualHeight * scale;
+            DwmQueryThumbnailSourceSize(thumb, out SIZE src);
+            double fit = src.cx > 0 && src.cy > 0 ? Math.Min(hostW / src.cx, hostH / src.cy) : 1;
+            double tw = src.cx * fit, th = src.cy * fit;
+            double left = origin.X * scale + (hostW - tw) / 2, top = origin.Y * scale + (hostH - th) / 2;
+
+            var props = new DWM_THUMBNAIL_PROPERTIES
+            {
+                dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY,
+                rcDestination = new RECT { Left = (int)left, Top = (int)top, Right = (int)(left + tw), Bottom = (int)(top + th) },
+                fVisible = true,
+                opacity = 255,
+                fSourceClientAreaOnly = false,
+            };
+            DwmUpdateThumbnailProperties(thumb, ref props);
+        }
+    }
+
+    private void ClearThumbnails()
+    {
+        foreach (var thumb in _thumbnails.Values) DwmUnregisterThumbnail(thumb);
+        _thumbnails.Clear();
+    }
+
+    private static IEnumerable<Border> FindHosts(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is Border { Name: "ThumbHost" } host) yield return host;
+            foreach (var nested in FindHosts(child)) yield return nested;
+        }
+    }
+
+    // ---- Card actions ----
+
+    private static ApplicationWindow? WindowOf(object sender) =>
+        ((sender as FrameworkElement)?.DataContext as PreviewCard)?.Window;
+
+    private void Card_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (WindowOf(sender) is not { } window) return;
+        window.BringToFront();
+        HideNow();
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        WindowOf(sender)?.Close();
+    }
+
+    // ---- Window chrome: a non-activating tool window with Windows 11 rounded corners ----
+
+    private void SetUpWindow()
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        int ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
+        SetWindowLong(_hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+
+        int round = DWMWCP_ROUND;
+        DwmSetWindowAttribute(_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+        int border = 0x003E3A3A; // COLORREF (0x00BBGGRR)
+        DwmSetWindowAttribute(_hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
+        int dark = 1;
+        DwmSetWindowAttribute(_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+    }
+
+    /// <summary>One preview card.</summary>
+    public sealed class PreviewCard(ApplicationWindow window) : System.ComponentModel.INotifyPropertyChanged
+    {
+        public ApplicationWindow Window { get; } = window;
+        public string Title => Window.Title;
+        public ImageSource? Icon => Window.Icon;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public void Refresh() => PropertyChanged?.Invoke(this, new(string.Empty));
+    }
+
+    private const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+    private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_BORDER_COLOR = 34;
+    private const int DWMWCP_ROUND = 2;
+    private const int DWM_TNP_RECTDESTINATION = 0x1, DWM_TNP_OPACITY = 0x4, DWM_TNP_VISIBLE = 0x8, DWM_TNP_SOURCECLIENTAREAONLY = 0x10;
+
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DWM_THUMBNAIL_PROPERTIES
+    {
+        public int dwFlags;
+        public RECT rcDestination, rcSource;
+        public byte opacity;
+        [MarshalAs(UnmanagedType.Bool)] public bool fVisible;
+        [MarshalAs(UnmanagedType.Bool)] public bool fSourceClientAreaOnly;
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr src, out IntPtr thumb);
+    [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(IntPtr thumb);
+    [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(IntPtr thumb, ref DWM_THUMBNAIL_PROPERTIES props);
+    [DllImport("dwmapi.dll")] private static extern int DwmQueryThumbnailSourceSize(IntPtr thumb, out SIZE size);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+}

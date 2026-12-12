@@ -1,0 +1,455 @@
+<Window x:Class="TaskBarOne.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TaskBarOne settings"
+        Icon="/TaskBarOne.ico"
+        Width="620" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="#1C1C1E"
+        Foreground="{StaticResource BarText}"
+        FontSize="13">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Card" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="SegmentTrack" Color="#1AFFFFFF" />
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource BarTextDim}" />
+            <Setter Property="Margin" Value="4,18,0,6" />
+        </Style>
+
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="Margin" Value="14,10" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+
+        <!-- A thin rounded slider: accent fill up to a white knob. -->
+        <Style x:Key="SliderPart" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ThinSlider" TargetType="Slider">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track" Height="20">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource Accent}"
+                                              Command="Slider.DecreaseLarge" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource SegmentTrack}"
+                                              Command="Slider.IncreaseLarge" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Width="16" Height="16" Fill="White" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- One option of a segmented control. -->
+        <Style x:Key="Segment" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="12,4" Margin="2">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverFill}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#4DFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A Windows 11-style toggle switch. -->
+        <Style x:Key="Toggle" TargetType="CheckBox">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Track" Width="40" Height="20" CornerRadius="10" BorderThickness="1"
+                                BorderBrush="#99FFFFFF" Background="Transparent">
+                            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#CCFFFFFF"
+                                     HorizontalAlignment="Left" Margin="4,0" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Knob" Property="Fill" Value="#1C1C1E" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20,14,20,20">
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- One page per kind of setting. -->
+    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="TabAppearance" GroupName="Tab" Content="Appearance" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+            <RadioButton x:Name="TabDock" GroupName="Tab" Content="Dock" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+            <RadioButton x:Name="TabAutoHide" GroupName="Tab" Content="Auto-hide" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+            <RadioButton x:Name="TabWidgets" GroupName="Tab" Content="Widgets" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+            <RadioButton x:Name="TabDisplays" GroupName="Tab" Content="Displays" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+            <RadioButton x:Name="TabGeneral" GroupName="Tab" Content="General" Style="{StaticResource Segment}" Checked="Tab_Checked" />
+        </StackPanel>
+    </Border>
+
+    <!-- Pages share one cell and the hidden ones still take up room, so the window keeps one size. -->
+    <Grid Grid.Row="1">
+    <StackPanel x:Name="AppearancePage">
+        <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Style" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="LayoutBar" GroupName="Layout" Content="Bar" Style="{StaticResource Segment}" Checked="Layout_Checked" />
+                            <RadioButton x:Name="LayoutDock" GroupName="Layout" Content="Dock" Style="{StaticResource Segment}" Checked="Layout_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Position" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="PositionBottom" GroupName="Position" Content="Bottom" Style="{StaticResource Segment}" Checked="Position_Checked" />
+                            <RadioButton x:Name="PositionTop" GroupName="Position" Content="Top" Style="{StaticResource Segment}" Checked="Position_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Background" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="StyleSolid" GroupName="BarStyle" Content="Solid" Style="{StaticResource Segment}" Checked="BarStyle_Checked" />
+                            <RadioButton x:Name="StyleGlass" GroupName="BarStyle" Content="Glass" Style="{StaticResource Segment}" Checked="BarStyle_Checked" />
+                            <RadioButton x:Name="StyleFrosted" GroupName="BarStyle" Content="Frosted" Style="{StaticResource Segment}" Checked="BarStyle_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid x:Name="TintRow" Style="{StaticResource Row}">
+                    <TextBlock Text="Colour" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <!-- Swatches built in code; the box takes any #RRGGBB. -->
+                        <StackPanel x:Name="TintSwatches" Orientation="Horizontal" VerticalAlignment="Center" />
+                        <TextBox x:Name="TintHex" Width="76" Margin="8,0,0,0" VerticalAlignment="Center" MaxLength="7"
+                                 Background="#1AFFFFFF" Foreground="{StaticResource BarText}" CaretBrush="{StaticResource BarText}"
+                                 BorderBrush="#33FFFFFF" Padding="6,3" LostKeyboardFocus="TintHex_Commit" KeyDown="TintHex_KeyDown" />
+                    </StackPanel>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Opacity" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="BarOpacity" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                Minimum="0.15" Maximum="1" ValueChanged="BarOpacity_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=BarOpacity, StringFormat={}{0:P0}}" />
+                    </StackPanel>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Taskbar size" />
+                        <TextBlock Text="Or drag the bar's inner edge" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="BarSize" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                ValueChanged="Slider_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=BarSize, StringFormat={}{0:P0}}" />
+                    </StackPanel>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Icon size" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SizeSmall" GroupName="Size" Content="Small" Style="{StaticResource Segment}" Checked="Size_Checked" />
+                            <RadioButton x:Name="SizeMedium" GroupName="Size" Content="Medium" Style="{StaticResource Segment}" Checked="Size_Checked" />
+                            <RadioButton x:Name="SizeLarge" GroupName="Size" Content="Large" Style="{StaticResource Segment}" Checked="Size_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Alignment" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="AlignLeft" GroupName="Align" Content="Left" Style="{StaticResource Segment}" Checked="Align_Checked" />
+                            <RadioButton x:Name="AlignCenter" GroupName="Align" Content="Centre" Style="{StaticResource Segment}" Checked="Align_Checked" />
+                            <RadioButton x:Name="AlignRight" GroupName="Align" Content="Right" Style="{StaticResource Segment}" Checked="Align_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Open-app marker" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="MarkerPill" GroupName="Marker" Content="Pill" Style="{StaticResource Segment}" Checked="Marker_Checked" />
+                            <RadioButton x:Name="MarkerDot" GroupName="Marker" Content="Dot" Style="{StaticResource Segment}" Checked="Marker_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Highlight colour" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="HighlightBlue" GroupName="Highlight" Content="Blue" Style="{StaticResource Segment}" Checked="Highlight_Checked" />
+                            <RadioButton x:Name="HighlightAccent" GroupName="Highlight" Content="Windows accent" Style="{StaticResource Segment}" Checked="Highlight_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
+                        <TextBlock Text="Magnify on hover" />
+                        <TextBlock Text="Icons near the cursor grow" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    </StackPanel>
+                    <CheckBox x:Name="Magnify" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Magnification" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="MagnifyAmount" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                Minimum="1.2" Maximum="2" ValueChanged="Slider_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=MagnifyAmount, StringFormat={}{0:0.0}×}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+    </StackPanel>
+
+    <StackPanel x:Name="DockPage" Visibility="Hidden">
+        <TextBlock Text="Dock" Style="{StaticResource SectionTitle}" />
+        <Border x:Name="DockCard" Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Roundness" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="DockRoundness" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                Minimum="0" Maximum="24" ValueChanged="Slider_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=DockRoundness, StringFormat={}{0:0}}" />
+                    </StackPanel>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Distance from edge" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="DockMargin" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                Minimum="0" Maximum="24" ValueChanged="Slider_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=DockMargin, StringFormat={}{0:0}}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="Sit over windows" Style="{StaticResource SectionTitle}" />
+        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap"
+                   Text="Windows fill the whole screen, maximised ones too, and the dock stays on top of them. It can cover what's underneath." />
+        <Border x:Name="OverWindowsCard" Background="{StaticResource Card}" CornerRadius="8">
+            <!-- One row per monitor, built in code. -->
+            <StackPanel x:Name="OverWindowsMonitors" />
+        </Border>
+    </StackPanel>
+
+    <StackPanel x:Name="AutoHidePage" Visibility="Hidden">
+        <TextBlock Text="Auto-hide" Style="{StaticResource SectionTitle}" />
+        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap"
+                   Text="Hide the taskbar until the cursor reaches the screen edge. A hidden taskbar covers windows instead of keeping space clear." />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <!-- One row per monitor, built in code. -->
+            <StackPanel x:Name="AutoHideMonitors" />
+        </Border>
+        <TextBlock Text="Behaviour" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
+                        <TextBlock Text="Keep clock visible when hidden" />
+                        <TextBlock Text="A small clock stays in the corner" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    </StackPanel>
+                    <CheckBox x:Name="KeepClockVisible" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Animation" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="AnimSlide" GroupName="Anim" Content="Slide" Style="{StaticResource Segment}" Checked="Anim_Checked" />
+                            <RadioButton x:Name="AnimFade" GroupName="Anim" Content="Fade" Style="{StaticResource Segment}" Checked="Anim_Checked" />
+                            <RadioButton x:Name="AnimZoom" GroupName="Anim" Content="Zoom" Style="{StaticResource Segment}" Checked="Anim_Checked" />
+                            <RadioButton x:Name="AnimNone" GroupName="Anim" Content="None" Style="{StaticResource Segment}" Checked="Anim_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Animation speed" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock Text="Slow" FontSize="11.5" Foreground="{StaticResource BarTextDim}" VerticalAlignment="Center" />
+                        <Slider x:Name="AnimationSpeed" Style="{StaticResource ThinSlider}" Width="150" Margin="8,0"
+                                Minimum="0.5" Maximum="2" ValueChanged="AnimationSpeed_Changed" />
+                        <TextBlock Text="Fast" FontSize="11.5" Foreground="{StaticResource BarTextDim}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Hide after" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Slider x:Name="HideDelay" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
+                                Minimum="0.2" Maximum="3" ValueChanged="Slider_Changed" />
+                        <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource BarTextDim}"
+                                   Text="{Binding Value, ElementName=HideDelay, StringFormat={}{0:0.0} s}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+
+    <StackPanel x:Name="WidgetsPage" Visibility="Hidden">
+        <TextBlock Text="Widgets" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <!-- One row per widget, built in code: on/off, which side, and the order. -->
+            <StackPanel x:Name="WidgetList" />
+        </Border>
+        <TextBlock Text="System monitor" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <Grid Style="{StaticResource Row}">
+                <StackPanel VerticalAlignment="Center" Margin="0,0,170,0">
+                    <TextBlock Text="Ping host" />
+                    <TextBlock Text="Shows — when it doesn't answer" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                </StackPanel>
+                <TextBox x:Name="PingHost" Width="150" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Background="#1AFFFFFF" Foreground="{StaticResource BarText}" CaretBrush="{StaticResource BarText}"
+                         BorderBrush="#33FFFFFF" Padding="6,3" LostKeyboardFocus="PingHost_Commit" KeyDown="PingHost_KeyDown" />
+            </Grid>
+        </Border>
+    </StackPanel>
+
+    <StackPanel x:Name="GeneralPage" Visibility="Hidden">
+        <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <Grid Style="{StaticResource Row}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Start with Windows" />
+                    <TextBlock Text="Open TaskBarOne when you sign in" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                </StackPanel>
+                <CheckBox x:Name="StartWithWindows" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                          Click="Toggle_Click" />
+            </Grid>
+        </Border>
+
+        <TextBlock Text="Clock" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Show seconds" VerticalAlignment="Center" />
+                    <CheckBox x:Name="ShowSeconds" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Show date" VerticalAlignment="Center" />
+                    <CheckBox x:Name="ShowDate" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+    </StackPanel>
+
+    <StackPanel x:Name="DisplaysPage" Visibility="Hidden">
+        <TextBlock Text="Multiple displays" Style="{StaticResource SectionTitle}" />
+        <Border Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Show taskbar on all displays" VerticalAlignment="Center" />
+                    <CheckBox x:Name="ShowOnAllDisplays" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <TextBlock Text="Show apps on" VerticalAlignment="Center" />
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="AppsAll" GroupName="Apps" Content="All taskbars" Style="{StaticResource Segment}" Checked="Apps_Checked" />
+                            <RadioButton x:Name="AppsWhereOpen" GroupName="Apps" Content="Where open" Style="{StaticResource Segment}" Checked="Apps_Checked" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
+                        <TextBlock Text="Same physical size on every display" />
+                        <TextBlock Text="Matches the main display's taskbar, using each monitor's real size"
+                                   FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <CheckBox x:Name="MatchPhysicalSize" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    </Grid>
+    </Grid>
+</Window>

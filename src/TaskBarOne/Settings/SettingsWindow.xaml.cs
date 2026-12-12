@@ -1,0 +1,242 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+
+namespace TaskBarOne.Settings;
+
+public partial class SettingsWindow : Window
+{
+    private static SettingsWindow? _open;
+    private readonly AppSettings _settings = AppSettings.Current;
+    private bool _loading = true;
+
+    /// <summary>Opens the settings window, or brings the open one to the front.</summary>
+    public static void ShowSingle()
+    {
+        if (_open is not null)
+        {
+            // Activate alone leaves a minimised window minimised, so the menu item seemed to do nothing.
+            if (_open.WindowState == WindowState.Minimized) _open.WindowState = WindowState.Normal;
+            _open.Activate();
+            return;
+        }
+        _open = new SettingsWindow();
+        _open.Closed += (_, _) => _open = null;
+        _open.Show();
+        _open.Activate();
+    }
+
+    private SettingsWindow()
+    {
+        InitializeComponent();
+        SourceInitialized += (_, _) => UseDarkTitleBar();
+
+        (_settings.Layout == LayoutOption.Dock ? LayoutDock : LayoutBar).IsChecked = true;
+        (_settings.Position == PositionOption.Top ? PositionTop : PositionBottom).IsChecked = true;
+        UpdateDockCard();
+        (_settings.BarStyle switch
+        {
+            BarStyleOption.Glass => StyleGlass,
+            BarStyleOption.Frosted => StyleFrosted,
+            _ => StyleSolid,
+        }).IsChecked = true;
+        InitTint();
+        BarOpacity.Value = _settings.CurrentStyleOpacity;
+        BarSize.Minimum = TaskbarWindow.MinBarSize;
+        BarSize.Maximum = TaskbarWindow.MaxBarSize;
+        BarSize.Value = _settings.BarSize;
+        HideDelay.Value = _settings.HideDelay;
+        DockRoundness.Value = _settings.DockRoundness;
+        DockMargin.Value = _settings.DockMargin;
+        Magnify.IsChecked = _settings.Magnify;
+        MagnifyAmount.Value = _settings.MagnifyAmount;
+        (_settings.Indicator == IndicatorOption.Dot ? MarkerDot : MarkerPill).IsChecked = true;
+        (_settings.Highlight == HighlightOption.WindowsAccent ? HighlightAccent : HighlightBlue).IsChecked = true;
+
+        // Dragging the bar's edge changes the size while this window is open.
+        _settings.PropertyChanged += OnSettingChanged;
+        Closed += (_, _) => _settings.PropertyChanged -= OnSettingChanged;
+        InitMonitorRows();
+        KeepClockVisible.IsChecked = _settings.KeepClockVisible;
+        (_settings.DockAnimation switch
+        {
+            DockAnimationOption.Fade => AnimFade,
+            DockAnimationOption.Zoom => AnimZoom,
+            DockAnimationOption.None => AnimNone,
+            _ => AnimSlide,
+        }).IsChecked = true;
+        AnimationSpeed.Value = _settings.AnimationSpeed;
+
+        (_settings.IconSize switch
+        {
+            IconSizeOption.Small => SizeSmall,
+            IconSizeOption.Large => SizeLarge,
+            _ => SizeMedium,
+        }).IsChecked = true;
+
+        (_settings.Alignment switch
+        {
+            AlignmentOption.Left => AlignLeft,
+            AlignmentOption.Right => AlignRight,
+            _ => AlignCenter,
+        }).IsChecked = true;
+
+        ShowSeconds.IsChecked = _settings.ShowSeconds;
+        ShowDate.IsChecked = _settings.ShowDate;
+        StartWithWindows.IsChecked = _settings.StartWithWindows;
+        ShowOnAllDisplays.IsChecked = _settings.ShowOnAllDisplays;
+        MatchPhysicalSize.IsChecked = _settings.MatchPhysicalSize;
+        (_settings.AppsOnTaskbars == AppsOnTaskbarsOption.WhereOpen ? AppsWhereOpen : AppsAll).IsChecked = true;
+
+        PingHost.Text = _settings.PingHost;
+        BuildWidgetList();
+
+        Tabs[_lastTab].IsChecked = true;
+        _loading = false;
+    }
+
+    // Reopening settings returns to the page last used.
+    private static int _lastTab;
+
+    private RadioButton[] Tabs => [TabAppearance, TabDock, TabAutoHide, TabWidgets, TabDisplays, TabGeneral];
+    private StackPanel[] Pages => [AppearancePage, DockPage, AutoHidePage, WidgetsPage, DisplaysPage, GeneralPage];
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        _lastTab = Array.IndexOf(Tabs, sender);
+        var pages = Pages;
+        for (int i = 0; i < pages.Length; i++)
+            pages[i].Visibility = i == _lastTab ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private void Position_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Position = sender == PositionTop ? PositionOption.Top : PositionOption.Bottom;
+    }
+
+    private void Layout_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Layout = sender == LayoutDock ? LayoutOption.Dock : LayoutOption.Bar;
+        UpdateDockCard();
+    }
+
+    // Dock options only mean something in Dock mode.
+    private void UpdateDockCard()
+    {
+        DockCard.IsEnabled = _settings.Layout == LayoutOption.Dock;
+        DockCard.Opacity = DockCard.IsEnabled ? 1 : 0.45;
+        OverWindowsCard.IsEnabled = DockCard.IsEnabled;
+        OverWindowsCard.Opacity = DockCard.Opacity;
+    }
+
+    private void BarStyle_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.BarStyle = sender == StyleGlass ? BarStyleOption.Glass
+            : sender == StyleFrosted ? BarStyleOption.Frosted
+            : BarStyleOption.Solid;
+
+        // Each style keeps its own opacity; show this one's without writing it back.
+        _loading = true;
+        BarOpacity.Value = _settings.CurrentStyleOpacity;
+        _loading = false;
+    }
+
+    private void BarOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.CurrentStyleOpacity = Math.Round(e.NewValue, 2);
+    }
+
+    private void OnSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AppSettings.BarSize) || BarSize.Value == _settings.BarSize) return;
+        _loading = true;
+        BarSize.Value = _settings.BarSize;
+        _loading = false;
+    }
+
+    private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        if (sender == BarSize) _settings.BarSize = Math.Round(e.NewValue, 2);
+        else if (sender == HideDelay) _settings.HideDelay = Math.Round(e.NewValue, 1);
+        else if (sender == DockRoundness) _settings.DockRoundness = Math.Round(e.NewValue);
+        else if (sender == DockMargin) _settings.DockMargin = Math.Round(e.NewValue);
+        else if (sender == MagnifyAmount) _settings.MagnifyAmount = Math.Round(e.NewValue, 1);
+    }
+
+    private void Marker_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Indicator = sender == MarkerDot ? IndicatorOption.Dot : IndicatorOption.Pill;
+    }
+
+    private void Highlight_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Highlight = sender == HighlightAccent ? HighlightOption.WindowsAccent : HighlightOption.Blue;
+    }
+
+    private void Anim_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.DockAnimation = sender == AnimFade ? DockAnimationOption.Fade
+            : sender == AnimZoom ? DockAnimationOption.Zoom
+            : sender == AnimNone ? DockAnimationOption.None
+            : DockAnimationOption.Slide;
+    }
+
+    private void AnimationSpeed_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.AnimationSpeed = Math.Round(e.NewValue, 2);
+    }
+
+    private void Size_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.IconSize = sender == SizeSmall ? IconSizeOption.Small
+            : sender == SizeLarge ? IconSizeOption.Large
+            : IconSizeOption.Medium;
+    }
+
+    private void Align_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Alignment = sender == AlignLeft ? AlignmentOption.Left
+            : sender == AlignRight ? AlignmentOption.Right
+            : AlignmentOption.Center;
+    }
+
+    private void Toggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender == ShowSeconds) _settings.ShowSeconds = ShowSeconds.IsChecked == true;
+        else if (sender == ShowDate) _settings.ShowDate = ShowDate.IsChecked == true;
+        else if (sender == StartWithWindows) _settings.StartWithWindows = StartWithWindows.IsChecked == true;
+        else if (sender == ShowOnAllDisplays) _settings.ShowOnAllDisplays = ShowOnAllDisplays.IsChecked == true;
+        else if (sender == KeepClockVisible) _settings.KeepClockVisible = KeepClockVisible.IsChecked == true;
+        else if (sender == Magnify) _settings.Magnify = Magnify.IsChecked == true;
+        else if (sender == MatchPhysicalSize) _settings.MatchPhysicalSize = MatchPhysicalSize.IsChecked == true;
+    }
+
+    private void Apps_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.AppsOnTaskbars = sender == AppsWhereOpen ? AppsOnTaskbarsOption.WhereOpen : AppsOnTaskbarsOption.AllTaskbars;
+    }
+
+    private void UseDarkTitleBar()
+    {
+        int on = 1;
+        DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, sizeof(int));
+    }
+
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+}

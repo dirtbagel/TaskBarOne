@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows 10 SDK projection gives the network status API (Wi-Fi bars, connection name). -->
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- ManagedShell loads System.Windows.Forms; a self-contained build (the installer's) only bundles it
+         when the project says so. Its global using is removed below, as its names clash with WPF's. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- WinForms' own DPI-setting advice; WPF reads the manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>TaskBarOne.ico</ApplicationIcon>
+    <!-- Program.Main decides between the taskbar and the watchdog before any WPF code loads. -->
+    <StartupObject>TaskBarOne.Program</StartupObject>
+    <!-- Small heap, UI-thread app: the background GC thread isn't worth its reserved memory. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <Product>TaskBarOne</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- Release builds carry no local paths: no PDB, and source paths mapped to /_/. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <!-- Also the settings window's title-bar icon. -->
+    <Resource Include="TaskBarOne.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The managed heap stays around 3 MB; ask the GC to favour compacting over holding spare memory. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <!-- The segments GC that ships with the runtime (clrgc.dll) keeps ~4.5 MB less private memory than the
+         default regions GC for a heap this small, at no CPU cost. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Name" Value="clrgc.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ManagedShell" Version="0.0.374" />
+  </ItemGroup>
+
+</Project>

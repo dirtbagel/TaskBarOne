@@ -1,0 +1,366 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+using ManagedShell;
+using ManagedShell.AppBar;
+using ManagedShell.Common.Enums;
+using Microsoft.Win32;
+using TaskBarOne.Display;
+using TaskBarOne.Input;
+using TaskBarOne.Pins;
+using TaskBarOne.Settings;
+using TaskBarOne.Shell;
+using TaskBarOne.Status;
+using TaskBarOne.Tray;
+using TaskBarOne.Tasks;
+
+namespace TaskBarOne;
+
+public partial class App : Application
+{
+    private const string ShowSettingsEvent = @"Local\TaskBarOne.ShowSettings";
+    private const int ASFW_ANY = -1;
+
+    private Mutex? _singleInstance;
+    private EventWaitHandle? _showSettings;
+    private RegisteredWaitHandle? _showSettingsWait;
+    private bool _started;
+    private readonly Queue<DateTime> _recentErrors = new();
+    private global::Windows.UI.ViewManagement.UISettings? _uiSettings; // kept alive for its change event
+    private Color _accent;
+    private ShellManager? _shell;
+    private ShellPolling? _polling;
+    private PinStore? _pins;
+    private TaskGroups? _taskGroups;
+    private StatusServices? _status;
+    private readonly List<TaskbarWindow> _bars = new();
+    private readonly DispatcherTimer _rebuildDelay = new() { Interval = TimeSpan.FromSeconds(1) };
+    // Re-fetching icons is slow, so a size being dragged waits until it settles.
+    private readonly DispatcherTimer _iconDelay = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private string _screenSignature = "";
+    private bool _shuttingDown;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _singleInstance = new Mutex(true, @"Local\TaskBarOne.SingleInstance", out bool isFirst);
+        if (!isFirst)
+        {
+            // Started again while running (Start menu, desktop icon): the running copy opens its settings, which
+            // beats seemingly doing nothing. This copy was started by the user, so it may hand over the foreground.
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(ShowSettingsEvent, out var signal))
+                {
+                    using (signal)
+                    {
+                        AllowSetForegroundWindow(ASFW_ANY);
+                        signal.Set();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Couldn't ask the running TaskBarOne to open its settings", ex);
+            }
+            Shutdown();
+            return;
+        }
+        _showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEvent);
+        _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(_showSettings,
+            (_, _) => Dispatcher.BeginInvoke(() => { if (!_shuttingDown) SettingsWindow.ShowSingle(); }),
+            null, Timeout.Infinite, executeOnlyOnce: false);
+
+        // A taskbar's surfaces are tiny, so the CPU draws them as fast as the GPU would, without loading the
+        // graphics driver into this process (that alone is ~150 MB of working set on NVIDIA). Live window
+        // previews are composited by DWM, so they're unaffected.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnFatalException;
+        SessionEnding += (_, _) => Quit();
+
+        var config = ShellManager.DefaultShellConfig;
+        config.EnableTrayService = true;
+        config.AutoStartTrayService = true;
+        config.MultiMonAwareTasksService = true; // keeps each window's monitor up to date
+        config.TaskIconSize = IconSize.Large;
+        _shell = new ShellManager(config);
+        TrayRepeatFilter.Install(_shell);
+
+        // Hand the watchdog the stock taskbar's state before we change it.
+        Program.StartWatchdog((int)_shell.ExplorerHelper.GetTaskbarState());
+
+        _pins = new PinStore();
+        _taskGroups = new TaskGroups(_shell.Tasks.GroupedWindows, _pins);
+
+        _status = new StatusServices(
+            _shell.NotificationArea is { } area ? new TrayIcons(area) : null,
+            new VolumeStatus(), new NetworkStatus(), new BatteryStatus());
+
+        BuildBars();
+        _shell.ExplorerHelper.HideExplorerTaskbar = true;
+        _polling = new ShellPolling(_shell);
+
+        // Monitors plugged in or removed, resolution or scaling changed: rebuild once things settle.
+        _rebuildDelay.Tick += (_, _) =>
+        {
+            _rebuildDelay.Stop();
+            if (ScreenSignature() != _screenSignature) BuildBars();
+        };
+        _iconDelay.Tick += (_, _) =>
+        {
+            _iconDelay.Stop();
+            UpdateIconPixels();
+        };
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        AppSettings.Current.PropertyChanged += OnSettingChanged;
+
+        if (Environment.GetEnvironmentVariable("TASKBARONE_DEBUG_MEMORY") == "1")
+        {
+            var probe = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            probe.Tick += (_, _) =>
+            {
+                probe.Stop();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                var info = GC.GetGCMemoryInfo();
+                Log.Error($"[memory] managed heap {GC.GetTotalMemory(false) / 1048576.0:F1} MB, " +
+                          $"committed {info.TotalCommittedBytes / 1048576.0:F1} MB, " +
+                          $"private {Environment.WorkingSet / 1048576.0:F1} MB working set");
+            };
+            probe.Start();
+        }
+
+        // Win+number follows the main bar's order, which is how Windows numbers them.
+        _winKeys = new WinNumberKeys((index, shift) => _bars.FirstOrDefault()?.ActivateByIndex(index, shift),
+                                     () => _bars.ForEach(b => b.OnStartKey()));
+
+        // The highlight can follow the Windows accent colour, which can change while we run.
+        try
+        {
+            _uiSettings = new global::Windows.UI.ViewManagement.UISettings();
+            _uiSettings.ColorValuesChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+            {
+                if (!_shuttingDown && AppSettings.Current.Highlight == HighlightOption.WindowsAccent && ReadAccent() != _accent)
+                    BuildBars();
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Couldn't follow Windows colour changes", ex);
+        }
+        _started = true;
+    }
+
+    private WinNumberKeys? _winKeys;
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        _rebuildDelay.Stop();
+        _rebuildDelay.Start();
+    });
+
+    private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(AppSettings.ShowOnAllDisplays):
+            case nameof(AppSettings.MatchPhysicalSize):
+            case nameof(AppSettings.Layout):
+            case nameof(AppSettings.Position):
+            case nameof(AppSettings.AutoHide):
+            case nameof(AppSettings.Monitors):
+            case nameof(AppSettings.Magnify):
+            case nameof(AppSettings.Indicator):
+            case nameof(AppSettings.Highlight):
+                BuildBars();
+                break;
+            case nameof(AppSettings.IconSize):
+                ApplyThemeResources(); // the bar's marker spacing follows the icon size
+                UpdateIconPixels();
+                break;
+            case nameof(AppSettings.BarSize):
+                _iconDelay.Stop();
+                _iconDelay.Start();
+                break;
+        }
+    }
+
+    /// <summary>One bar per monitor (or just the main one), each sized to match the others physically.</summary>
+    private void BuildBars()
+    {
+        if (_shell is null || _taskGroups is null || _status is null) return;
+
+        CloseBars();
+        ApplyThemeResources();
+
+        var screens = AppBarScreen.FromAllScreens();
+        if (!AppSettings.Current.ShowOnAllDisplays) screens = screens.Where(s => s.Primary).ToList();
+        if (screens.Count == 0) screens = [AppBarScreen.FromPrimaryScreen()];
+
+        _barScales = MonitorMetrics.ContentScales(screens, AppSettings.Current.MatchPhysicalSize);
+        _taskGroups.MonitorsWithBars.Clear();
+
+        foreach (var screen in screens.OrderByDescending(s => s.Primary))
+        {
+            var bar = new TaskbarWindow(_shell, _taskGroups, _status, screen, screen.Primary, _barScales[screen]);
+            bar.QuitRequested += (_, _) => Quit();
+            bar.Show();
+            _bars.Add(bar);
+            _taskGroups.MonitorsWithBars.Add(screen.HMonitor);
+        }
+
+        _screenSignature = ScreenSignature();
+        UpdateIconPixels();
+    }
+
+    /// <summary>
+    /// Resources the bars read once as they're built (so changing these settings rebuilds the bars):
+    /// the highlight colour and the open-app marker's shape.
+    /// </summary>
+    private void ApplyThemeResources()
+    {
+        var s = AppSettings.Current;
+        var res = Resources;
+
+        _accent = ReadAccent();
+        var brush = new SolidColorBrush(s.Highlight == HighlightOption.WindowsAccent ? _accent : Color.FromRgb(0x4C, 0xC2, 0xFF));
+        brush.Freeze();
+        res["Accent"] = brush;
+
+        bool dot = s.Indicator == IndicatorOption.Dot;
+        res["IndicatorWidth"] = dot ? 4.0 : 6.0;
+        res["IndicatorHeight"] = dot ? 4.0 : 3.0;
+        res["IndicatorRadius"] = new CornerRadius(dot ? 2 : 1.5);
+        res["IndicatorActiveWidth"] = dot ? 4.0 : 16.0;
+
+        // Markers and progress sit on the screen edge; magnified icons grow away from it.
+        bool top = s.Position == PositionOption.Top;
+        res["MarkerAlignment"] = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        // The bar keeps its height, so its markers move out toward the edge instead, as far as the dock grows by half
+        // (TaskbarWindow.DockExtra), to clear the icons by the same amount.
+        double drop = s.Layout == LayoutOption.Dock ? 0 : s.IconSize switch
+        {
+            IconSizeOption.Small => 2,
+            IconSizeOption.Large => 4,
+            _ => 3,
+        };
+        double edge = 1 - drop;
+        res["MarkerMargin"] = new Thickness(0, top ? edge : 0, 0, top ? 0 : edge);
+        res["ProgressMargin"] = new Thickness(7, top ? edge : 0, 7, top ? 0 : edge);
+        res["IconOrigin"] = new Point(0.5, top ? 0 : 1);
+    }
+
+    // The light variant reads well on a dark bar, as on Windows' own dark taskbar.
+    private Color ReadAccent()
+    {
+        try
+        {
+            var c = (_uiSettings ?? new global::Windows.UI.ViewManagement.UISettings())
+                .GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight2);
+            return Color.FromRgb(c.R, c.G, c.B);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Couldn't read the Windows accent colour", ex);
+            return Color.FromRgb(0x4C, 0xC2, 0xFF);
+        }
+    }
+
+    private Dictionary<AppBarScreen, double> _barScales = new();
+
+    private void CloseBars()
+    {
+        foreach (var bar in _bars)
+        {
+            bar.AllowClose = true;
+            bar.Close();
+        }
+        _bars.Clear();
+    }
+
+    /// <summary>
+    /// Icons are fetched at the size the most-scaled bar draws them, in device pixels,
+    /// so apps can supply their own small artwork and nothing is blurry.
+    /// </summary>
+    private void UpdateIconPixels()
+    {
+        if (_shell is null || _taskGroups is null) return;
+
+        double scale = _barScales.Count == 0 ? 1
+            : _barScales.Max(kv => kv.Value * MonitorMetrics.DpiScale(kv.Key.HMonitor)) * AppSettings.Current.BarSize;
+        int px = (int)Math.Ceiling(AppSettings.Current.IconMetrics.Icon * scale);
+
+        PinnedApp.IconPixels = px;
+        _shell.TasksService.TaskIconSize = px > 32 ? IconSize.ExtraLarge : IconSize.Large;
+        _taskGroups.RefreshIcons();
+    }
+
+    // Monitor layout and scaling; display-change events also fire for things that don't affect the bars.
+    private static string ScreenSignature() => string.Join("|", AppBarScreen.FromAllScreens()
+        .Select(s => $"{s.DeviceName}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}"));
+
+    /// <summary>Closes the bars and gives Windows its taskbar back.</summary>
+    public void Quit()
+    {
+        if (_shuttingDown) return;
+        _shuttingDown = true;
+
+        try
+        {
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            AppSettings.Current.PropertyChanged -= OnSettingChanged;
+            _rebuildDelay.Stop();
+            _iconDelay.Stop();
+            _showSettingsWait?.Unregister(null);
+            _winKeys?.Dispose();
+            _polling?.Dispose();
+
+            if (_shell is not null)
+            {
+                _shell.AppBarManager.SignalGracefulShutdown();
+                _shell.ExplorerHelper.HideExplorerTaskbar = false;
+            }
+
+            CloseBars();
+
+            _status?.Dispose();
+            _pins?.Stop();
+            _taskGroups?.Dispose();
+            _shell?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Error while shutting down", ex);
+        }
+
+        _singleInstance?.ReleaseMutex();
+        Shutdown();
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error("Unhandled UI exception", e.Exception);
+        e.Handled = true;
+
+        // One slip (say, a menu action on a window that just closed) shouldn't take the taskbar away. A failed start,
+        // or errors that keep coming, mean the bar is broken: then Windows gets its taskbar back.
+        var now = DateTime.Now;
+        _recentErrors.Enqueue(now);
+        while (_recentErrors.Peek() < now - TimeSpan.FromMinutes(1)) _recentErrors.Dequeue();
+        if (!_started || _recentErrors.Count >= 3) Quit();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
+    private void OnFatalException(object sender, UnhandledExceptionEventArgs e)
+    {
+        Log.Error("Fatal exception", e.ExceptionObject as Exception);
+        try { if (_shell is not null) _shell.ExplorerHelper.HideExplorerTaskbar = false; } catch { }
+    }
+}

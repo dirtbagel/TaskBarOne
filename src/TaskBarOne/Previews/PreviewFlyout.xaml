@@ -1,0 +1,43 @@
+<Window x:Class="TaskBarOne.Previews.PreviewFlyout"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TaskBarOne previews"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        ShowActivated="False" SizeToContent="WidthAndHeight"
+        Background="{StaticResource FlyoutBackground}" Foreground="{StaticResource BarText}" FontSize="12">
+    <!-- No AllowsTransparency: live previews from DWM don't draw into layered windows.
+         Rounded corners and the border come from DWM instead (see code-behind). -->
+    <ItemsControl x:Name="Cards" Margin="6" Focusable="False">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border x:Name="Card" Style="{StaticResource HoverTile}" Padding="8,6,8,8" Margin="2"
+                        Cursor="Hand" MouseLeftButtonUp="Card_Click">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                            <Button DockPanel.Dock="Right" x:Name="CloseButton" Style="{StaticResource BarButton}"
+                                    Padding="5,2" Margin="4,-4,-4,-4" Click="Close_Click" ToolTip="Close window"
+                                    Visibility="Hidden">
+                                <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="9" />
+                            </Button>
+                            <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <!-- DWM paints the live preview over this rectangle. -->
+                        <Border x:Name="ThumbHost" Width="208" Height="124" Tag="{Binding Window}" />
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
+                    </Trigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</Window>
