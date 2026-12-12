@@ -44,6 +44,12 @@ public enum AppsOnTaskbarsOption { AllTaskbars, WhereOpen }
 /// </summary>
 public sealed record MonitorOptions(string Id, bool AutoHide, bool OverWindows);
 
+/// <summary>How a folder stack orders its files: newest first (as a Downloads stack wants), or by name.</summary>
+public enum StackSort { Newest, Name }
+
+/// <summary>A folder pinned to the bar after the apps. Clicking it fans out the folder's files.</summary>
+public sealed record FolderStack(string Path, StackSort Sort = StackSort.Newest);
+
 /// <summary>User settings, saved to settings.json on every change and applied live.</summary>
 public sealed class AppSettings : INotifyPropertyChanged
 {
@@ -83,9 +89,13 @@ public sealed class AppSettings : INotifyPropertyChanged
     private bool _showOnAllDisplays = true;
     private AppsOnTaskbarsOption _appsOnTaskbars = AppsOnTaskbarsOption.AllTaskbars;
     private bool _matchPhysicalSize = true;
+    private List<FolderStack> _stacks = [];
 
     public LayoutOption Layout { get => _layout; set => Set(ref _layout, value); }
     public PositionOption Position { get => _position; set => Set(ref _position, value); }
+
+    /// <summary>Folder stacks in order. Replaced as a whole, never changed in place, so the change is saved and noticed.</summary>
+    public List<FolderStack> Stacks { get => _stacks; set => Set(ref _stacks, value); }
 
     /// <summary>Widgets in order. Replaced as a whole, never changed in place, so the change is saved and noticed.</summary>
     public List<WidgetEntry> Widgets { get => _widgets; set => Set(ref _widgets, value); }

@@ -76,7 +76,11 @@ public partial class TaskbarWindow
 
     private static uint CursorParam => MouseHelper.GetCursorPositionParam();
 
-    private void TrayIcon_Loaded(object sender, RoutedEventArgs e) => UpdatePlacement(sender);
+    private void TrayIcon_Loaded(object sender, RoutedEventArgs e)
+    {
+        UpdatePlacement(sender);
+        SetTrayIconScaling(sender);
+    }
 
     private void TrayIcon_MouseEnter(object sender, MouseEventArgs e)
     {

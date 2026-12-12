@@ -4,7 +4,10 @@
                      xmlns:appbar="clr-namespace:ManagedShell.AppBar;assembly=ManagedShell.AppBar"
                      xmlns:tasks="clr-namespace:TaskBarOne.Tasks"
                      xmlns:tray="clr-namespace:ManagedShell.WindowsTray;assembly=ManagedShell.WindowsTray"
+                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                      Title="TaskBarOne"
+                     TextOptions.TextFormattingMode="Display"
+                     TextOptions.TextHintingMode="Fixed"
                      WindowStyle="None"
                      ResizeMode="NoResize"
                      AllowsTransparency="True"
@@ -13,13 +16,16 @@
                      Topmost="True">
     <appbar:AppBarWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <sys:Double x:Key="TrayIconSize">16</sys:Double>
 
         <!-- A notification-area icon; mouse input is passed through to the app that owns it. -->
         <DataTemplate x:Key="TrayIconTemplate" DataType="{x:Type tray:NotifyIcon}">
+            <!-- The icon's size is set in code: whole device pixels through the bar's scaling, so it isn't resampled. -->
             <Border Width="28" Height="32" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
                     MouseEnter="TrayIcon_MouseEnter" MouseLeave="TrayIcon_MouseLeave" MouseMove="TrayIcon_MouseMove"
                     MouseDown="TrayIcon_MouseDown" MouseUp="TrayIcon_MouseUp" Loaded="TrayIcon_Loaded">
-                <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image Source="{Binding Icon}" Width="{DynamicResource TrayIconSize}" Height="{DynamicResource TrayIconSize}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
             </Border>
         </DataTemplate>
 
@@ -38,6 +44,7 @@
         <Border.ContextMenu>
             <ContextMenu>
                 <MenuItem Header="TaskBarOne settings…" Click="Settings_Click" />
+                <MenuItem Header="Add folder stack…" Click="AddStack_Click" />
                 <MenuItem Header="Task Manager" Click="TaskManager_Click" />
                 <Separator />
                 <MenuItem Header="Quit TaskBarOne" InputGestureText="Ctrl+Alt+Shift+Q" Click="Quit_Click" />
@@ -53,7 +60,8 @@
             </Grid.ColumnDefinitions>
 
             <!-- Start and app icons travel together, so left / centre / right alignment moves them as one. -->
-            <Border x:Name="TaskPill" Grid.Column="0" HorizontalAlignment="Center">
+            <Border x:Name="TaskPill" Grid.Column="0" HorizontalAlignment="Center"
+                    AllowDrop="True" DragOver="TaskPill_DragOver" Drop="TaskPill_Drop">
             <StackPanel x:Name="TaskArea" Orientation="Horizontal" Margin="4,0">
                 <Button x:Name="StartButton" Style="{StaticResource IconButton}" PreviewMouseLeftButtonDown="Start_Press" Click="Start_Click">
                     <Grid Width="{DynamicResource TaskTileWidth}">
@@ -92,7 +100,8 @@
                                     <tasks:UnclippedGrid x:Name="JumpBox">
                                     <!-- Dock magnification scales this from its screen-edge side. -->
                                     <Grid x:Name="IconBox" Width="{DynamicResource TaskIconSize}" Height="{DynamicResource TaskIconSize}"
-                                          RenderTransformOrigin="{StaticResource IconOrigin}">
+                                          RenderTransformOrigin="{StaticResource IconOrigin}"
+                                          RenderOptions.BitmapScalingMode="NearestNeighbor">
                                         <Grid.RenderTransform>
                                             <ScaleTransform />
                                         </Grid.RenderTransform>
@@ -106,7 +115,8 @@
                                                 </RadialGradientBrush>
                                             </Ellipse.Fill>
                                         </Ellipse>
-                                        <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <!-- Pixel for pixel at rest; IconBox's scaling mode turns smooth while it's magnified. -->
+                                        <tasks:CrispIcon Source="{Binding Icon}" />
                                         <!-- Badge an app sets on its button (unread count, status…). -->
                                         <Image Source="{Binding OverlayIcon}" Width="12" Height="12" Margin="0,0,-4,-3"
                                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -228,6 +238,9 @@
                 </ItemsControl>
                 <!-- Widgets set to sit next to the apps. -->
                 <StackPanel x:Name="AppWidgets" Orientation="Horizontal" />
+                <!-- Folder stacks, after a thin divider, as on the macOS dock. -->
+                <Rectangle x:Name="StackDivider" Width="1" Margin="6,12" Fill="{StaticResource FlyoutEdge}" Visibility="Collapsed" />
+                <StackPanel x:Name="StackList" Orientation="Horizontal" />
             </StackPanel>
             </Border>
 
@@ -301,6 +314,50 @@
                         <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.45" />
                     </Border.Effect>
                 </Border>
+            </Popup>
+
+            <!-- A folder stack's files, fanned out over its icon. -->
+            <Popup x:Name="StackFlyout" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                   Closed="StackFlyout_Closed">
+                <!-- Sharp at 100% scaling: whole pixels, display-style text, and the shadow on its own layer so the
+                     text isn't drawn through the effect's bitmap. -->
+                <Grid Margin="12" UseLayoutRounding="True" SnapsToDevicePixels="True"
+                      TextOptions.TextFormattingMode="Display" TextOptions.TextHintingMode="Fixed">
+                <Border Background="{StaticResource FlyoutBackground}" CornerRadius="10">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.45" />
+                    </Border.Effect>
+                </Border>
+                <Border Background="{StaticResource FlyoutBackground}" BorderBrush="{StaticResource FlyoutEdge}"
+                        BorderThickness="1" CornerRadius="10" Padding="8">
+                    <DockPanel Width="460">
+                        <DockPanel DockPanel.Dock="Top" Margin="6,2,2,6">
+                            <Button DockPanel.Dock="Right" Focusable="False" Cursor="Hand" Padding="8,4" Click="StackOpenFolder_Click">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverFill}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="Open in File Explorer" FontSize="12" Foreground="{StaticResource Accent}" />
+                            </Button>
+                            <TextBlock x:Name="StackTitle" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BarText}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock x:Name="StackEmpty" DockPanel.Dock="Top" Margin="6,8,6,10" FontSize="12.5" TextWrapping="Wrap"
+                                   Foreground="{StaticResource BarTextDim}" Visibility="Collapsed" />
+                        <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <WrapPanel x:Name="StackItems" Orientation="Horizontal" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                </Grid>
             </Popup>
 
             <!-- Hidden icons flyout. -->

@@ -143,6 +143,7 @@ public partial class TaskbarWindow : AppBarWindow
         {
             _appliedScale = scale;
             Root.LayoutTransform = Math.Abs(scale - 1) > 0.001 ? new ScaleTransform(scale, scale) : Transform.Identity;
+            Tasks.CrispIcon.SetContentScale(Root, scale); // icons re-render at the new whole-pixel size
         }
 
         SizeOutlines();
@@ -205,7 +206,7 @@ public partial class TaskbarWindow : AppBarWindow
     protected override void OnFullScreenEnter(FullScreenApp app)
     {
         if (CoversWindows && IsMaximisedApp(app.hWnd)) return;
-        Log.Error($"[fullscreen] behind {Describe(app.hWnd)} on {Screen.DeviceName}");
+        Log.Debug(Log.DebugFullScreen, $"[fullscreen] behind {Describe(app.hWnd)} on {Screen.DeviceName}");
         _behindApp = app;
         _setAside = null;
         base.OnFullScreenEnter(app);
@@ -224,7 +225,7 @@ public partial class TaskbarWindow : AppBarWindow
 
     protected override void OnFullScreenLeave()
     {
-        if (_behindApp is { } app) Log.Error($"[fullscreen] {Describe(app.hWnd)} left, on {Screen.DeviceName}");
+        if (_behindApp is { } app) Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(app.hWnd)} left, on {Screen.DeviceName}");
         _behindApp = _setAside = null;
         base.OnFullScreenLeave();
     }
@@ -245,9 +246,33 @@ public partial class TaskbarWindow : AppBarWindow
     // the pixel grid: a 1-DIP line scaled to 0.75 px on the second monitor smeared over two pixels and looked soft.
     private void SizeOutlines()
     {
+        SizeTrayIcons();
         var hairline = new Thickness(1 / (_appliedScale * VisualTreeHelper.GetDpi(this).DpiScaleX));
         ClockPill.BorderThickness = hairline;
         if (IsDock) TaskPill.BorderThickness = StatusPill.BorderThickness = hairline;
+    }
+
+    /// <summary>Device pixels a tray icon is drawn at: Windows' small-icon size on this monitor.</summary>
+    private int _trayIconPixels = 16;
+
+    // Tray icons are small bitmaps made for whole pixels. Scaled with the bar (a 0.96 taskbar size drew a 16 px icon
+    // at 15.4 px) they smeared, so they're sized to come out at exactly the small-icon size after the scaling.
+    private void SizeTrayIcons()
+    {
+        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        _trayIconPixels = (int)Math.Round(16 * dpi);
+        Resources["TrayIconSize"] = _trayIconPixels / (dpi * _appliedScale);
+    }
+
+    /// <summary>
+    /// Drawn 1:1, nearest-neighbour keeps every pixel crisp even when the bar's scaling leaves the icon between
+    /// pixels. A bitmap of another size is still resampled smoothly.
+    /// </summary>
+    private void SetTrayIconScaling(object sender)
+    {
+        if (sender is not Border { Child: Image image }) return;
+        bool exact = image.Source is System.Windows.Media.Imaging.BitmapSource bmp && bmp.PixelWidth == _trayIconPixels;
+        RenderOptions.SetBitmapScalingMode(image, exact ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
     }
 
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs e) => ApplySettings();
@@ -267,6 +292,7 @@ public partial class TaskbarWindow : AppBarWindow
         ApplyBackdrop();
         PlaceTaskArea();
         ApplyWidgets();
+        ApplyStacks();
         UpdateClock();
         UpdateClockPill(immediate: false);
     }
@@ -375,12 +401,8 @@ public partial class TaskbarWindow : AppBarWindow
 
     private void TaskList_DragOver(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(typeof(BarItem)) is not BarItem dragged)
-        {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
+        // Anything else (a folder from File Explorer) goes on to the pill, which can make it a stack.
+        if (e.Data.GetData(typeof(BarItem)) is not BarItem dragged) return;
 
         e.Effects = DragDropEffects.Move;
         e.Handled = true;
@@ -400,7 +422,8 @@ public partial class TaskbarWindow : AppBarWindow
 
     private void TaskList_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(typeof(BarItem)) is BarItem) _taskGroups.SaveOrder();
+        if (e.Data.GetData(typeof(BarItem)) is not BarItem) return;
+        _taskGroups.SaveOrder();
         e.Handled = true;
     }
 

@@ -50,6 +50,7 @@ Errors are logged to `%LOCALAPPDATA%\TaskBarOne\error.log` (over 1 MB, it moves 
 
 - **Apps:** click to switch or minimize, Shift+click or middle-click for a new window, right-click for recent items, window list, pin/unpin and close. Drag icons to reorder.
 - **Previews:** hover an open app to see live previews of its windows.
+- **Folder stacks:** right-click the bar → **Add folder stack…**, or drop a folder from File Explorer onto the apps. A stack sits after the apps; click it to fan out its newest 30 files, click one to open it or drag it out to another app. Right-click a stack to sort by name, move it, open the folder or remove it.
 - **Keyboard:** Win+1…9 (and Win+0) switch to the app at that position; add Shift for a new window.
 - **Status area:** click network/volume/battery for quick settings, scroll on it to change volume, middle-click to mute. The clock opens the calendar and notifications.
 
@@ -90,6 +91,7 @@ The bar draws in software: its surfaces are tiny, and this keeps the graphics dr
 ## Troubleshooting
 
 - `TASKBARONE_DEBUG_WINDOWS=1` logs each window's app ID, path, monitor and progress. This helps when a window doesn't join its pinned icon.
+- `TASKBARONE_DEBUG_FULLSCREEN=1` logs the bar stepping behind fullscreen apps and coming back. This helps when a game or video still shows the bar.
 - `TASKBARONE_DEBUG_MEMORY=1` logs the managed heap size 10 seconds after start.
 
 ## Known rough edges
