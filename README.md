@@ -4,6 +4,17 @@ A lightweight replacement taskbar for Windows 11. It's simple like macOS's dock 
 
 Built with C# / .NET 9 / WPF and [ManagedShell](https://github.com/cairoshell/ManagedShell).
 
+## Project status
+
+> [!NOTE]
+> I made TaskBarOne for myself, with my own setup and habits in mind. I'm sharing it in case it's useful to someone else, but long-term support is not guaranteed.
+>
+> - **It's feature-complete.** It does what I need, and I don't plan to add new features. Feature requests will likely go unanswered.
+> - **Updates will be limited to:** major bug fixes, crashes or breakage caused by Windows updates, and performance improvements.
+> - **Bugs get fixed if they affect me or are serious enough to need it.** Smaller issues that don't come up on my machines may stay open.
+>
+> You're welcome to fork it and change it however you like.
+
 ## Download
 
 Get `TaskBarOne-Setup-<version>.exe` from the [Releases](../../releases) page and run it. It installs per user, needs no admin rights and no .NET, and works on Windows 10 (2004+) and Windows 11, x64.
