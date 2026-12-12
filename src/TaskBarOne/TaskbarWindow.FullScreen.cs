@@ -121,12 +121,12 @@ public partial class TaskbarWindow
         {
             if (!CoversMonitor(app.hWnd))
             {
-                Log.Error($"[fullscreen] {Describe(app.hWnd)} isn't fullscreen any more but no leave came; bar back on top");
+                Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(app.hWnd)} isn't fullscreen any more but no leave came; bar back on top");
                 _behindApp = _setAside = null;
             }
             else if (OtherWindowInFront(front, app.hWnd))
             {
-                Log.Error($"[fullscreen] {Describe(front)} in front of {Describe(app.hWnd)}; bar back on top");
+                Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(front)} in front of {Describe(app.hWnd)}; bar back on top");
                 _behindApp = null;
                 _setAside = app;
             }
@@ -136,7 +136,7 @@ public partial class TaskbarWindow
             if (!CoversMonitor(aside.hWnd)) _setAside = null;
             else if (front == aside.hWnd)
             {
-                Log.Error($"[fullscreen] {Describe(front)} back in front; bar behind it");
+                Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(front)} back in front; bar behind it");
                 _behindApp = aside;
                 _setAside = null;
                 SetOnTop(false);

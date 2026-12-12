@@ -1,4 +1,4 @@
-﻿<Application x:Class="TaskBarOne.App"
+<Application x:Class="TaskBarOne.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -63,6 +63,8 @@
 
         <!-- ===== Dark menus and tooltips (implicit, so every menu and tooltip in the app matches the bar) ===== -->
         <Style TargetType="ContextMenu">
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
             <Setter Property="Foreground" Value="{StaticResource BarText}" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="HasDropShadow" Value="True" />
@@ -129,6 +131,8 @@
         </Style>
 
         <Style TargetType="ToolTip">
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
             <Setter Property="Foreground" Value="{StaticResource BarText}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="HasDropShadow" Value="True" />

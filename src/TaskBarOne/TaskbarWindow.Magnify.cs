@@ -128,7 +128,7 @@ public partial class TaskbarWindow
         if (IsDock) TaskPill.Padding = new Thickness(2 + anchor * total, 0, 2 + (1 - anchor) * total, 0);
     }
 
-    /// <summary>Start, then each app: the element that grows, and the tile it sits in.</summary>
+    /// <summary>Start, each app, then each folder stack: the element that grows, and the tile it sits in.</summary>
     private IEnumerable<(FrameworkElement Icon, FrameworkElement Tile)> MagnifiedIcons()
     {
         yield return (StartIcon, StartButton);
@@ -138,6 +138,7 @@ public partial class TaskbarWindow
                 && container.ContentTemplate?.FindName("IconBox", container) is FrameworkElement icon)
                 yield return (icon, container);
         }
+        foreach (var stack in StackIcons()) yield return stack;
     }
 
     private void OnMagnifyFrame(object? sender, EventArgs e)
@@ -175,6 +176,11 @@ public partial class TaskbarWindow
             if (Math.Abs(target - next) < 0.003) next = target;
             else settled = false;
             if (next != scale.ScaleX) scale.ScaleX = scale.ScaleY = next;
+
+            // Icons draw pixel for pixel at rest (nearest-neighbour keeps them crisp). While magnifying they're grown or
+            // slid by fractions of a pixel, which nearest-neighbour turns into whole-pixel jumps (a shake), so every
+            // icon draws smoothly until the whole row has settled.
+            SetIconScaling(icon, BitmapScalingMode.HighQuality);
             overflows |= (next - 1) * icon.ActualHeight > room;
             tiles.Add((shift, (next - 1) * icon.ActualWidth));
         }
@@ -188,6 +194,13 @@ public partial class TaskbarWindow
         {
             _magnifying = false;
             CompositionTarget.Rendering -= OnMagnifyFrame;
+            // Back at rest: every icon at 1× and unshifted, so pixel-for-pixel drawing is crisp again.
+            foreach (var (icon, _) in MagnifiedIcons()) SetIconScaling(icon, BitmapScalingMode.NearestNeighbor);
         }
+    }
+
+    private static void SetIconScaling(FrameworkElement icon, BitmapScalingMode mode)
+    {
+        if (RenderOptions.GetBitmapScalingMode(icon) != mode) RenderOptions.SetBitmapScalingMode(icon, mode);
     }
 }
