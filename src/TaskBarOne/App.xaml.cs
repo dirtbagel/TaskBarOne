@@ -149,8 +149,10 @@ public partial class App : Application
             _uiSettings = new global::Windows.UI.ViewManagement.UISettings();
             _uiSettings.ColorValuesChanged += (_, _) => Dispatcher.BeginInvoke(() =>
             {
-                if (!_shuttingDown && AppSettings.Current.Highlight == HighlightOption.WindowsAccent && ReadAccent() != _accent)
-                    BuildBars();
+                if (_shuttingDown) return;
+                bool accent = AppSettings.Current.Highlight == HighlightOption.WindowsAccent && ReadAccent() != _accent;
+                bool lightOrDark = AppSettings.Current.Theme == ThemeOption.Windows && AppSettings.Current.UsesLight != Theme.ThemeResources.IsLight;
+                if (accent || lightOrDark) BuildBars();
             });
         }
         catch (Exception ex)
@@ -183,6 +185,14 @@ public partial class App : Application
             case nameof(AppSettings.Indicator):
             case nameof(AppSettings.Highlight):
                 BuildBars();
+                break;
+            case nameof(AppSettings.Theme):
+            case nameof(AppSettings.TintColor):
+            case nameof(AppSettings.LightTintColor):
+                // Menus and settings follow at once. The bars' text and icons only need redoing when light turns to dark.
+                bool wasLight = Theme.ThemeResources.IsLight;
+                ApplyThemeResources();
+                if (Theme.ThemeResources.IsLight != wasLight) BuildBars();
                 break;
             case nameof(AppSettings.IconSize):
                 ApplyThemeResources(); // the bar's marker spacing follows the icon size
@@ -234,9 +244,11 @@ public partial class App : Application
         var res = Resources;
 
         _accent = ReadAccent();
-        var brush = new SolidColorBrush(s.Highlight == HighlightOption.WindowsAccent ? _accent : Color.FromRgb(0x4C, 0xC2, 0xFF));
-        brush.Freeze();
-        res["Accent"] = brush;
+        Theme.ThemeResources.Apply(res, s, _accent);
+
+        // Things that move take no time at all when Windows' animation effects are off.
+        res["MoveTime"] = Theme.Motion.Enabled ? Theme.Motion.Ms(200) : new Duration(TimeSpan.Zero);
+        res["HoverTileVisibility"] = s.Magnify ? Visibility.Collapsed : Visibility.Visible;
 
         bool dot = s.Indicator == IndicatorOption.Dot;
         res["IndicatorWidth"] = dot ? 4.0 : 6.0;
@@ -261,13 +273,14 @@ public partial class App : Application
         res["IconOrigin"] = new Point(0.5, top ? 0 : 1);
     }
 
-    // The light variant reads well on a dark bar, as on Windows' own dark taskbar.
+    // The light variant reads well on a dark bar and the dark one on a light bar, as on Windows' own taskbar.
     private Color ReadAccent()
     {
         try
         {
             var c = (_uiSettings ?? new global::Windows.UI.ViewManagement.UISettings())
-                .GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight2);
+                .GetColorValue(AppSettings.Current.UsesLight ? global::Windows.UI.ViewManagement.UIColorType.AccentDark1
+                    : global::Windows.UI.ViewManagement.UIColorType.AccentLight2);
             return Color.FromRgb(c.R, c.G, c.B);
         }
         catch (Exception ex)

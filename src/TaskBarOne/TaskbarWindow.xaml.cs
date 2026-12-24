@@ -63,6 +63,8 @@ public partial class TaskbarWindow : AppBarWindow
         InitMagnify();
         InitWidgets();
         InitUpdateButton();
+        InitOverflow();
+        InitHoldOver();
 
         _clockTimer.Tick += (_, _) => UpdateClock();
         ApplySettings();
@@ -189,7 +191,8 @@ public partial class TaskbarWindow : AppBarWindow
         TopEdge.Visibility = Visibility.Collapsed;
         foreach (var pill in new[] { TaskPill, StatusPill })
         {
-            pill.BorderBrush = (Brush)FindResource("BarEdge");
+            pill.SetResourceReference(Border.BorderBrushProperty, "PillEdge");
+            pill.ShadowReach = 5;
             pill.SnapsToDevicePixels = true;
             // Inherited: the icons inside keep smooth sub-pixel motion for the magnify and zoom animations.
             pill.Child.SnapsToDevicePixels = false;
@@ -285,7 +288,10 @@ public partial class TaskbarWindow : AppBarWindow
         var (icon, tile) = s.IconMetrics;
         Application.Current.Resources["TaskIconSize"] = icon;
         Application.Current.Resources["TaskTileWidth"] = tile;
-        Application.Current.Resources["TaskTileHeight"] = 36 + DockExtra; // the tile's border keeps 6 clear above and below
+        Application.Current.Resources["TaskTileHeight"] = 36 + DockExtra; // the button keeps 6 clear above and below
+        // The lit tile: 4 clear of a bar's edges, as in Windows 11; 6 in a dock, whose corners it follows.
+        Application.Current.Resources["TileInset"] = IsDock ? new Thickness(1, 0, 1, 0) : new Thickness(1, -2, 1, -2);
+        Application.Current.Resources["HoverInset"] = IsDock ? new Thickness(3, 6, 3, 6) : new Thickness(3, 4, 3, 4);
 
         DateText.Visibility = s.ShowDate ? Visibility.Visible : Visibility.Collapsed;
         _hideTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(s.HideDelay, 0.1, 10));
@@ -304,6 +310,7 @@ public partial class TaskbarWindow : AppBarWindow
     /// </summary>
     private void PlaceTaskArea()
     {
+        TuckApps();
         var alignment = AppSettings.Current.Alignment;
         if (alignment != AlignmentOption.Center)
         {
@@ -402,8 +409,13 @@ public partial class TaskbarWindow : AppBarWindow
 
     private void TaskList_DragOver(object sender, DragEventArgs e)
     {
-        // Anything else (a folder from File Explorer) goes on to the pill, which can make it a stack.
-        if (e.Data.GetData(typeof(BarItem)) is not BarItem dragged) return;
+        // Anything else (a folder from File Explorer) goes on to the pill, which can make it a stack. Held over an open
+        // app, it brings that app up to be dropped into.
+        if (e.Data.GetData(typeof(BarItem)) is not BarItem dragged)
+        {
+            HoldOver(ItemAt(e));
+            return;
+        }
 
         e.Effects = DragDropEffects.Move;
         e.Handled = true;
@@ -421,8 +433,43 @@ public partial class TaskbarWindow : AppBarWindow
         }
     }
 
+    private BarItem? ItemAt(DragEventArgs e)
+    {
+        for (int i = 0; i < TaskList.Items.Count; i++)
+        {
+            if (TaskList.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement container
+                && e.GetPosition(container).X is var x && x >= 0 && x < container.ActualWidth)
+                return TaskList.Items[i] as BarItem;
+        }
+        return null;
+    }
+
+    private readonly DispatcherTimer _holdOver = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private BarItem? _heldOver;
+
+    // The same app for half a second, as on Windows' own taskbar: just passing over brings nothing up.
+    private void HoldOver(BarItem? item)
+    {
+        if (item == _heldOver) return;
+        _heldOver = item;
+        _holdOver.Stop();
+        if (item?.IsRunning == true) _holdOver.Start();
+    }
+
+    private void InitHoldOver()
+    {
+        TaskList.DragLeave += (_, _) => HoldOver(null);
+        _holdOver.Tick += (_, _) =>
+        {
+            _holdOver.Stop();
+            if (_heldOver is { IsActive: false } item) Input.WinNumberKeys.WithForegroundRights(() => item.Step(0));
+        };
+        Closed += (_, _) => _holdOver.Stop();
+    }
+
     private void TaskList_Drop(object sender, DragEventArgs e)
     {
+        HoldOver(null);
         if (e.Data.GetData(typeof(BarItem)) is not BarItem) return;
         _taskGroups.SaveOrder();
         e.Handled = true;
@@ -432,11 +479,10 @@ public partial class TaskbarWindow : AppBarWindow
     {
         if (ItemOf(sender) is not { } item) return;
 
-        Jump(item);
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-            item.Group.LaunchNew();
-        else
-            item.Activate();
+        bool another = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (another || !item.IsRunning) Jump(item);
+        if (another) item.Launch();
+        else item.Activate();
     }
 
     private void Task_MouseUp(object sender, MouseButtonEventArgs e)
@@ -444,16 +490,33 @@ public partial class TaskbarWindow : AppBarWindow
         if (e.ChangedButton == MouseButton.Middle && ItemOf(sender) is { } item)
         {
             Jump(item);
-            item.Group.LaunchNew();
+            item.Launch();
             e.Handled = true;
         }
     }
 
-    private const double JumpHeight = 6; // design DIPs
+    private int _wheel;
 
-    /// <summary>A quick hop away from the screen edge, landing with a tiny rebound.</summary>
+    // Scrolling on an app steps through its windows. A smooth wheel or touchpad sends many small turns; 120 is one notch.
+    private void Task_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        if (ItemOf(sender) is not { } item) return;
+        e.Handled = true;
+        if (Math.Sign(e.Delta) != Math.Sign(_wheel)) _wheel = 0;
+        _wheel += e.Delta;
+        if (Math.Abs(_wheel) < 120) return;
+        int step = _wheel > 0 ? -1 : 1;
+        _wheel = 0;
+        HidePreviews();
+        Input.WinNumberKeys.WithForegroundRights(() => item.Step(step));
+    }
+
+    private const double JumpHeight = 7; // design DIPs
+
+    /// <summary>An app being started hops away from the screen edge, landing with a tiny rebound.</summary>
     private void Jump(BarItem item)
     {
+        if (!Theme.Motion.Enabled) return;
         if (TaskList.ItemContainerGenerator.ContainerFromItem(item) is not ContentPresenter container
             || container.ContentTemplate?.FindName("JumpBox", container) is not FrameworkElement box) return;
 
@@ -481,7 +544,18 @@ public partial class TaskbarWindow : AppBarWindow
         var menu = _openMenu = new ContextMenu { PlacementTarget = button, Placement = IsTop ? PlacementMode.Bottom : PlacementMode.Top };
         menu.Closed += (_, _) => RestartHideTimer();
 
+        // What the app itself offers: a private window, a new message…
+        var actions = Shell.JumpList.Actions(group.AppId);
+        foreach (var action in actions)
+        {
+            var entry = new MenuItem { Header = MenuText(action.Name), ToolTip = action.Description.Length > 0 ? action.Description : null };
+            entry.Click += (_, _) => action.Run();
+            menu.Items.Add(entry);
+        }
+        if (actions.Count > 0) menu.Items.Add(new Separator());
+
         // Jump list: the app's recent files, as on the stock taskbar.
+        int iconPixels = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX); // drawn at exactly this many
         var recent = Shell.ShellInterop.GetRecentItems(group.AppId, 8);
         if (recent.Count > 0)
         {
@@ -492,7 +566,7 @@ public partial class TaskbarWindow : AppBarWindow
                 {
                     Header = MenuText(name),
                     ToolTip = path,
-                    Icon = new Image { Source = Shell.ShellInterop.GetIcon(path, 16), Width = 16, Height = 16 },
+                    Icon = new Image { Source = Shell.ShellInterop.GetIcon(path, iconPixels), Width = 16, Height = 16 },
                 };
                 entry.Click += (_, _) => ShellHelper.StartProcess(path, "", "open", "");
                 menu.Items.Add(entry);
@@ -512,7 +586,7 @@ public partial class TaskbarWindow : AppBarWindow
         }
 
         var launch = new MenuItem { Header = MenuText(group.AppName), Icon = new Image { Source = group.Icon, Width = 16, Height = 16 } };
-        launch.Click += (_, _) => group.LaunchNew();
+        launch.Click += (_, _) => item.Launch();
         menu.Items.Add(launch);
 
         var pin = new MenuItem { Header = group.IsPinned ? "Unpin from taskbar" : "Pin to taskbar" };
@@ -548,7 +622,7 @@ public partial class TaskbarWindow : AppBarWindow
 
         if (newWindow)
         {
-            item.Group.LaunchNew();
+            item.Launch();
             return;
         }
         item.NotePress(); // keyboard doesn't take focus, so "in front" is simply the current state
@@ -567,6 +641,14 @@ public partial class TaskbarWindow : AppBarWindow
     {
         if (!_startWasOpen) ShellHelper.ShowStartMenu();
         else if (StartOpen()) ShellHelper.ShowStartMenu(); // still open: the same Win tap closes it
+    }
+
+    // As on Windows' own Start button: its menu of system tools (also Win+X).
+    private void Start_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        HidePreviews();
+        Input.WinNumberKeys.PressWinX();
     }
 
     private void Clock_Click(object sender, RoutedEventArgs e) => ShellHelper.ShowNotificationCenter();

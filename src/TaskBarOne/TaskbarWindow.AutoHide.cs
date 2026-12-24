@@ -20,7 +20,7 @@ namespace TaskBarOne;
 public partial class TaskbarWindow
 {
     private static readonly TimeSpan PeekTime = TimeSpan.FromSeconds(1.5);
-    private const double BaseAnimationMs = 220;
+    private const double BaseAnimationMs = 240;
 
     // How far the content moves to be out of sight (up, at the top), in design DIPs.
     private double SlideDistance => (ContentHeight + (IsDock ? OuterGap : 0) + 4) * (IsTop ? -1 : 1);
@@ -86,7 +86,7 @@ public partial class TaskbarWindow
     private bool KeepsBarUp =>
         IsMouseOver || _dragging || _resizing || DateTime.Now < _peekUntil
         || TrayFlyout.IsOpen || Root.ContextMenu?.IsOpen == true || _openMenu?.IsOpen == true
-        || _previews?.IsVisible == true || WidgetFlyout.IsOpen || StackFlyout.IsOpen || _upForStart || NativeMenuOpen();
+        || _previews?.IsVisible == true || WidgetFlyout.IsOpen || StackFlyout.IsOpen || OverflowFlyout.IsOpen || VolumeFlyout.IsOpen || _upForStart || NativeMenuOpen();
 
     /// <summary>
     /// A tray app's own menu (a standard Windows menu, owned by that app) is open on this monitor. The bar used to
@@ -184,7 +184,7 @@ public partial class TaskbarWindow
     private static TimeSpan AnimationTime(bool immediate)
     {
         var s = AppSettings.Current;
-        return TimeSpan.FromMilliseconds(immediate || s.DockAnimation == DockAnimationOption.None
+        return TimeSpan.FromMilliseconds(immediate || s.DockAnimation == DockAnimationOption.None || !Theme.Motion.Enabled
             ? 0 : BaseAnimationMs / Math.Clamp(s.AnimationSpeed, 0.25, 4));
     }
 
@@ -198,7 +198,7 @@ public partial class TaskbarWindow
         // Zoom overshoots a touch on the way in, so it pops rather than just grows.
         IEasingFunction ease = shown && style == DockAnimationOption.Zoom
             ? new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }
-            : new CubicEase { EasingMode = shown ? EasingMode.EaseOut : EasingMode.EaseIn };
+            : shown ? new QuinticEase() : new CubicEase { EasingMode = EasingMode.EaseIn };
 
         double opacity = shown || style is DockAnimationOption.Slide or DockAnimationOption.None ? 1 : 0;
         double slide = shown || style is not (DockAnimationOption.Slide or DockAnimationOption.None) ? 0 : SlideDistance;

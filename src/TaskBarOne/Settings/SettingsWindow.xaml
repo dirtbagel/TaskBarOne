@@ -7,7 +7,7 @@
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
         Background="#1C1C1E"
-        Foreground="{StaticResource BarText}"
+        Foreground="{DynamicResource BarText}"
         FontSize="13">
     <Window.Resources>
         <!-- A slim, dark scroll bar, for screens too small for a whole page. -->
@@ -29,7 +29,7 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Border Background="Transparent">
-                                                <Border Background="{StaticResource IdlePill}" CornerRadius="2" Width="4" Margin="0,2" />
+                                                <Border Background="{DynamicResource IdlePill}" CornerRadius="2" Width="4" Margin="0,2" />
                                             </Border>
                                         </ControlTemplate>
                                     </Thumb.Template>
@@ -47,7 +47,7 @@
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource BarTextDim}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
             <Setter Property="Margin" Value="4,18,0,6" />
         </Style>
 
@@ -77,11 +77,11 @@
                     <ControlTemplate TargetType="Slider">
                         <Track x:Name="PART_Track" Height="20">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource Accent}"
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{DynamicResource Accent}"
                                               Command="Slider.DecreaseLarge" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource SegmentTrack}"
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{DynamicResource SegmentTrack}"
                                               Command="Slider.IncreaseLarge" />
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
@@ -101,7 +101,7 @@
 
         <!-- One option of a segmented control. -->
         <Style x:Key="Segment" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -111,7 +111,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverFill}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#4DFFFFFF" />
@@ -136,8 +136,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource Accent}" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" />
                                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                                 <Setter TargetName="Knob" Property="Fill" Value="#1C1C1E" />
                             </Trigger>
@@ -155,7 +155,7 @@
     </Grid.RowDefinitions>
 
     <!-- One page per kind of setting. -->
-    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Center">
+    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="TabAppearance" GroupName="Tab" Content="Appearance" Style="{StaticResource Segment}" Checked="Tab_Checked" />
             <RadioButton x:Name="TabDock" GroupName="Tab" Content="Dock" Style="{StaticResource Segment}" Checked="Tab_Checked" />
@@ -173,11 +173,11 @@
     <Grid Margin="0,0,16,0">
     <StackPanel x:Name="AppearancePage">
         <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Style" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="LayoutBar" GroupName="Layout" Content="Bar" Style="{StaticResource Segment}" Checked="Layout_Checked" />
                             <RadioButton x:Name="LayoutDock" GroupName="Layout" Content="Dock" Style="{StaticResource Segment}" Checked="Layout_Checked" />
@@ -187,7 +187,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Position" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="PositionBottom" GroupName="Position" Content="Bottom" Style="{StaticResource Segment}" Checked="Position_Checked" />
                             <RadioButton x:Name="PositionTop" GroupName="Position" Content="Top" Style="{StaticResource Segment}" Checked="Position_Checked" />
@@ -197,7 +197,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Background" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="StyleSolid" GroupName="BarStyle" Content="Solid" Style="{StaticResource Segment}" Checked="BarStyle_Checked" />
                             <RadioButton x:Name="StyleGlass" GroupName="BarStyle" Content="Glass" Style="{StaticResource Segment}" Checked="BarStyle_Checked" />
@@ -212,7 +212,7 @@
                         <!-- Swatches built in code; the box takes any #RRGGBB. -->
                         <StackPanel x:Name="TintSwatches" Orientation="Horizontal" VerticalAlignment="Center" />
                         <TextBox x:Name="TintHex" Width="76" Margin="8,0,0,0" VerticalAlignment="Center" MaxLength="7"
-                                 Background="#1AFFFFFF" Foreground="{StaticResource BarText}" CaretBrush="{StaticResource BarText}"
+                                 Background="#1AFFFFFF" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}"
                                  BorderBrush="#33FFFFFF" Padding="6,3" LostKeyboardFocus="TintHex_Commit" KeyDown="TintHex_KeyDown" />
                     </StackPanel>
                 </Grid>
@@ -223,7 +223,7 @@
                         <Slider x:Name="BarOpacity" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 Minimum="0.15" Maximum="1" ValueChanged="BarOpacity_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=BarOpacity, StringFormat={}{0:P0}}" />
                     </StackPanel>
                 </Grid>
@@ -231,20 +231,20 @@
                 <Grid Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Taskbar size" />
-                        <TextBlock Text="Or drag the bar's inner edge" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                        <TextBlock Text="Or drag the bar's inner edge" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Slider x:Name="BarSize" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 ValueChanged="Slider_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=BarSize, StringFormat={}{0:P0}}" />
                     </StackPanel>
                 </Grid>
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Icon size" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="SizeSmall" GroupName="Size" Content="Small" Style="{StaticResource Segment}" Checked="Size_Checked" />
                             <RadioButton x:Name="SizeMedium" GroupName="Size" Content="Medium" Style="{StaticResource Segment}" Checked="Size_Checked" />
@@ -255,7 +255,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Alignment" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="AlignLeft" GroupName="Align" Content="Left" Style="{StaticResource Segment}" Checked="Align_Checked" />
                             <RadioButton x:Name="AlignCenter" GroupName="Align" Content="Centre" Style="{StaticResource Segment}" Checked="Align_Checked" />
@@ -266,7 +266,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Open-app marker" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="MarkerPill" GroupName="Marker" Content="Pill" Style="{StaticResource Segment}" Checked="Marker_Checked" />
                             <RadioButton x:Name="MarkerDot" GroupName="Marker" Content="Dot" Style="{StaticResource Segment}" Checked="Marker_Checked" />
@@ -276,7 +276,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Highlight colour" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="HighlightBlue" GroupName="Highlight" Content="Blue" Style="{StaticResource Segment}" Checked="Highlight_Checked" />
                             <RadioButton x:Name="HighlightAccent" GroupName="Highlight" Content="Windows accent" Style="{StaticResource Segment}" Checked="Highlight_Checked" />
@@ -287,7 +287,7 @@
                 <Grid Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
                         <TextBlock Text="Magnify on hover" />
-                        <TextBlock Text="Icons near the cursor grow" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                        <TextBlock Text="Icons near the cursor grow" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                     </StackPanel>
                     <CheckBox x:Name="Magnify" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
                               Click="Toggle_Click" />
@@ -299,7 +299,7 @@
                         <Slider x:Name="MagnifyAmount" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 Minimum="1.2" Maximum="2" ValueChanged="Slider_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=MagnifyAmount, StringFormat={}{0:0.0}×}" />
                     </StackPanel>
                 </Grid>
@@ -310,7 +310,7 @@
 
     <StackPanel x:Name="DockPage" Visibility="Hidden">
         <TextBlock Text="Dock" Style="{StaticResource SectionTitle}" />
-        <Border x:Name="DockCard" Background="{StaticResource Card}" CornerRadius="8">
+        <Border x:Name="DockCard" Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Roundness" VerticalAlignment="Center" />
@@ -318,7 +318,7 @@
                         <Slider x:Name="DockRoundness" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 Minimum="0" Maximum="24" ValueChanged="Slider_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=DockRoundness, StringFormat={}{0:0}}" />
                     </StackPanel>
                 </Grid>
@@ -329,16 +329,16 @@
                         <Slider x:Name="DockMargin" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 Minimum="0" Maximum="24" ValueChanged="Slider_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=DockMargin, StringFormat={}{0:0}}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
         <TextBlock Text="Sit over windows" Style="{StaticResource SectionTitle}" />
-        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap"
+        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" TextWrapping="Wrap"
                    Text="Windows fill the whole screen, maximised ones too, and the dock stays on top of them. It can cover what's underneath." />
-        <Border x:Name="OverWindowsCard" Background="{StaticResource Card}" CornerRadius="8">
+        <Border x:Name="OverWindowsCard" Background="{DynamicResource Card}" CornerRadius="8">
             <!-- One row per monitor, built in code. -->
             <StackPanel x:Name="OverWindowsMonitors" />
         </Border>
@@ -346,19 +346,19 @@
 
     <StackPanel x:Name="AutoHidePage" Visibility="Hidden">
         <TextBlock Text="Auto-hide" Style="{StaticResource SectionTitle}" />
-        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap"
+        <TextBlock Margin="2,0,0,10" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" TextWrapping="Wrap"
                    Text="Hide the taskbar until the cursor reaches the screen edge. A hidden taskbar covers windows instead of keeping space clear." />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <!-- One row per monitor, built in code. -->
             <StackPanel x:Name="AutoHideMonitors" />
         </Border>
         <TextBlock Text="Behaviour" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
                         <TextBlock Text="Keep clock visible when hidden" />
-                        <TextBlock Text="A small clock stays in the corner" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                        <TextBlock Text="A small clock stays in the corner" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                     </StackPanel>
                     <CheckBox x:Name="KeepClockVisible" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
                               Click="Toggle_Click" />
@@ -366,7 +366,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Animation" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="AnimSlide" GroupName="Anim" Content="Slide" Style="{StaticResource Segment}" Checked="Anim_Checked" />
                             <RadioButton x:Name="AnimFade" GroupName="Anim" Content="Fade" Style="{StaticResource Segment}" Checked="Anim_Checked" />
@@ -379,10 +379,10 @@
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Animation speed" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <TextBlock Text="Slow" FontSize="11.5" Foreground="{StaticResource BarTextDim}" VerticalAlignment="Center" />
+                        <TextBlock Text="Slow" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" />
                         <Slider x:Name="AnimationSpeed" Style="{StaticResource ThinSlider}" Width="150" Margin="8,0"
                                 Minimum="0.5" Maximum="2" ValueChanged="AnimationSpeed_Changed" />
-                        <TextBlock Text="Fast" FontSize="11.5" Foreground="{StaticResource BarTextDim}" VerticalAlignment="Center" />
+                        <TextBlock Text="Fast" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
@@ -392,7 +392,7 @@
                         <Slider x:Name="HideDelay" Style="{StaticResource ThinSlider}" Width="150" Margin="0,0,8,0"
                                 Minimum="0.2" Maximum="3" ValueChanged="Slider_Changed" />
                         <TextBlock Width="34" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5"
-                                   Foreground="{StaticResource BarTextDim}"
+                                   Foreground="{DynamicResource BarTextDim}"
                                    Text="{Binding Value, ElementName=HideDelay, StringFormat={}{0:0.0} s}" />
                     </StackPanel>
                 </Grid>
@@ -402,19 +402,19 @@
 
     <StackPanel x:Name="WidgetsPage" Visibility="Hidden">
         <TextBlock Text="Widgets" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <!-- One row per widget, built in code: on/off, which side, and the order. -->
             <StackPanel x:Name="WidgetList" />
         </Border>
         <TextBlock Text="System monitor" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <Grid Style="{StaticResource Row}">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,170,0">
                     <TextBlock Text="Ping host" />
-                    <TextBlock Text="Shows — when it doesn't answer" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    <TextBlock Text="Shows — when it doesn't answer" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                 </StackPanel>
                 <TextBox x:Name="PingHost" Width="150" HorizontalAlignment="Right" VerticalAlignment="Center"
-                         Background="#1AFFFFFF" Foreground="{StaticResource BarText}" CaretBrush="{StaticResource BarText}"
+                         Background="#1AFFFFFF" Foreground="{DynamicResource BarText}" CaretBrush="{DynamicResource BarText}"
                          BorderBrush="#33FFFFFF" Padding="6,3" LostKeyboardFocus="PingHost_Commit" KeyDown="PingHost_KeyDown" />
             </Grid>
         </Border>
@@ -422,14 +422,14 @@
 
     <StackPanel x:Name="GeneralPage" Visibility="Hidden">
         <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" />
-        <Border x:Name="UpdatesCard" Background="{StaticResource Card}" CornerRadius="8">
+        <Border x:Name="UpdatesCard" Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,170,0">
                         <TextBlock x:Name="VersionText" />
-                        <TextBlock x:Name="UpdateStatus" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="UpdateStatus" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="UpdateAction" Style="{StaticResource BarButton}" Padding="12,5" Margin="0,-4" Click="UpdateAction_Click" />
                     </Border>
                 </Grid>
@@ -437,7 +437,7 @@
                 <Grid Style="{StaticResource Row}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
                         <TextBlock Text="Download updates automatically" />
-                        <TextBlock Text="Installing one always waits for your click" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                        <TextBlock Text="Installing one always waits for your click" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                     </StackPanel>
                     <CheckBox x:Name="AutoUpdate" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
                               Click="Toggle_Click" />
@@ -445,11 +445,11 @@
             </StackPanel>
         </Border>
         <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <Grid Style="{StaticResource Row}">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="Start with Windows" />
-                    <TextBlock Text="Open TaskBarOne when you sign in" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    <TextBlock Text="Open TaskBarOne when you sign in" FontSize="11.5" Foreground="{DynamicResource BarTextDim}" />
                 </StackPanel>
                 <CheckBox x:Name="StartWithWindows" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
                           Click="Toggle_Click" />
@@ -457,7 +457,7 @@
         </Border>
 
         <TextBlock Text="Clock" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Show seconds" VerticalAlignment="Center" />
@@ -477,7 +477,7 @@
 
     <StackPanel x:Name="DisplaysPage" Visibility="Hidden">
         <TextBlock Text="Multiple displays" Style="{StaticResource SectionTitle}" />
-        <Border Background="{StaticResource Card}" CornerRadius="8">
+        <Border Background="{DynamicResource Card}" CornerRadius="8">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Show taskbar on all displays" VerticalAlignment="Center" />
@@ -487,7 +487,7 @@
                 <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
                 <Grid Style="{StaticResource Row}">
                     <TextBlock Text="Show apps on" VerticalAlignment="Center" />
-                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
+                    <Border Background="{DynamicResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="AppsAll" GroupName="Apps" Content="All taskbars" Style="{StaticResource Segment}" Checked="Apps_Checked" />
                             <RadioButton x:Name="AppsWhereOpen" GroupName="Apps" Content="Where open" Style="{StaticResource Segment}" Checked="Apps_Checked" />
@@ -499,7 +499,7 @@
                     <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
                         <TextBlock Text="Same physical size on every display" />
                         <TextBlock Text="Matches the main display's taskbar, using each monitor's real size"
-                                   FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap" />
+                                   FontSize="11.5" Foreground="{DynamicResource BarTextDim}" TextWrapping="Wrap" />
                     </StackPanel>
                     <CheckBox x:Name="MatchPhysicalSize" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
                               Click="Toggle_Click" />

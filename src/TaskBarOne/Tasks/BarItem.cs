@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Windows.Media;
+using System.Windows.Threading;
 using ManagedShell.WindowsTasks;
+using TaskBarOne.Settings;
+using TaskBarOne.Theme;
 using TBPFLAG = ManagedShell.Interop.NativeMethods.TBPFLAG;
 using WindowState = ManagedShell.WindowsTasks.ApplicationWindow.WindowState;
 
@@ -58,6 +61,91 @@ public sealed class BarItem : INotifyPropertyChanged
 
     public ImageSource? OverlayIcon => Windows.Select(w => w.OverlayIcon).FirstOrDefault(i => i is not null);
 
+    // ---- The app's colour ----
+
+    private (ImageSource? Icon, bool Light, Brush Marker, Brush Tile)? _colours;
+
+    /// <summary>The marker under the app in front, in the app's own colour or the chosen highlight.</summary>
+    public Brush MarkerBrush => Colours.Marker;
+
+    /// <summary>The tile the app in front stands on: the same colour, faint, a little stronger at the top.</summary>
+    public Brush TileBrush => Colours.Tile;
+
+    private (ImageSource? Icon, bool Light, Brush Marker, Brush Tile) Colours
+    {
+        get
+        {
+            var icon = Icon;
+            if (_colours is { } known && known.Icon == icon && known.Light == ThemeResources.IsLight) return known;
+
+            var accent = ((SolidColorBrush)System.Windows.Application.Current.Resources["Accent"]).Color;
+            bool own = AppSettings.Current.Highlight == HighlightOption.AppColour && !System.Windows.SystemParameters.HighContrast;
+            // An app with a grey icon lights up in plain white, or black on a light bar.
+            var colour = !own ? ThemeResources.FromColor(accent)
+                : ThemeResources.ColourOf(icon) is { } found ? AppColour.For(found, ThemeResources.IsLight)
+                : ThemeResources.IsLight ? new Rgb(60, 60, 66) : new Rgb(225, 225, 230);
+            var tile = new LinearGradientBrush(ThemeResources.ToColor(colour, 0x4C), ThemeResources.ToColor(colour, 0x26), 90);
+            tile.Freeze();
+            var made = (icon, ThemeResources.IsLight, (Brush)ThemeResources.Brush(ThemeResources.ToColor(colour)), (Brush)tile);
+            _colours = made;
+            return made;
+        }
+    }
+
+    // ---- Starting, and running out of room ----
+
+    private bool _isLaunching, _isTucked;
+    private DispatcherTimer? _launchGivesUp;
+
+    /// <summary>Started from here, and its window hasn't appeared yet.</summary>
+    public bool IsLaunching => _isLaunching;
+
+    /// <summary>The bar has no room for it; it's in the overflow pop-up.</summary>
+    public bool IsTucked
+    {
+        get => _isTucked;
+        set
+        {
+            if (_isTucked == value) return;
+            _isTucked = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsTucked)));
+        }
+    }
+
+    private void NoteLaunch()
+    {
+        _launchGivesUp ??= new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) => EndLaunch(), Dispatcher.CurrentDispatcher);
+        _launchGivesUp.Stop();
+        _launchGivesUp.Start();
+        _isLaunching = true;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLaunching)));
+    }
+
+    private void EndLaunch()
+    {
+        _launchGivesUp?.Stop();
+        if (!_isLaunching) return;
+        _isLaunching = false;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLaunching)));
+    }
+
+    /// <summary>Opens a new window of the app, showing that it's on its way if it's the first.</summary>
+    public void Launch()
+    {
+        if (!IsRunning) NoteLaunch();
+        Group.LaunchNew();
+    }
+
+    /// <summary>Goes to the app's next or previous window; from another app, to the one used last.</summary>
+    public void Step(int by)
+    {
+        var windows = Windows;
+        if (windows.Count == 0) return;
+        int at = windows.FindIndex(w => w.State == WindowState.Active);
+        if (at < 0) windows.OrderByDescending(Group.LastActivated).First().BringToFront();
+        else if (windows.Count > 1) windows[(at + by + windows.Count) % windows.Count].BringToFront();
+    }
+
     private bool _isLeaving;
 
     /// <summary>Set while the icon animates away; the bar drops it shortly after.</summary>
@@ -74,7 +162,11 @@ public sealed class BarItem : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public void Detach() => Group.PropertyChanged -= OnGroupChanged;
+    public void Detach()
+    {
+        Group.PropertyChanged -= OnGroupChanged;
+        _launchGivesUp?.Stop();
+    }
 
     /// <summary>Re-evaluate after the bar's filter changed (e.g. a window moved monitor).</summary>
     public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
@@ -97,7 +189,7 @@ public sealed class BarItem : INotifyPropertyChanged
         var windows = Windows;
         if (windows.Count == 0)
         {
-            Group.LaunchNew();
+            Launch();
             return;
         }
 
@@ -116,5 +208,9 @@ public sealed class BarItem : INotifyPropertyChanged
         foreach (var w in Windows) w.Close();
     }
 
-    private void OnGroupChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
+    private void OnGroupChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_isLaunching && IsRunning) EndLaunch();
+        Refresh();
+    }
 }

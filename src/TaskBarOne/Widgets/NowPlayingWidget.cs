@@ -4,6 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using TaskBarOne.Settings;
+using TaskBarOne.Shell;
+using TaskBarOne.Theme;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 using MediaManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
@@ -13,14 +16,15 @@ using PlaybackStatus = Windows.Media.Control.GlobalSystemMediaTransportControlsS
 namespace TaskBarOne.Widgets;
 
 /// <summary>
-/// What's playing in the app Windows treats as the current media source: title and artist with play/pause
-/// and next on the bar; cover art, progress and previous on hover. Driven by Windows' media events; the only
+/// What's playing in the app Windows treats as the current media source: cover, title and artist with
+/// play/pause and next on the bar; a bigger cover, progress and previous on hover. Apps can be ignored, so a video in the
+/// browser doesn't take over from the music. Driven by Windows' media events; the only
 /// timer is the progress tick while the hover card is open. Hides itself when nothing is playing or paused.
 /// </summary>
 internal sealed class NowPlayingWidget : IWidget
 {
-    private const double ArtSize = 72;
-    private const double ProgressWidth = 264;
+    private const double ArtSize = 84, TileArtSize = 28;
+    private const double ProgressWidth = 288;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _progressTick = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -31,7 +35,10 @@ internal sealed class NowPlayingWidget : IWidget
                                _cardAlbum = Text(11.5, "BarTextDim"), _elapsed = Text(11, "BarTextDim"),
                                _total = Text(11, "BarTextDim");
     private readonly Image _art = new() { Width = ArtSize, Height = ArtSize, Stretch = Stretch.UniformToFill };
-    private readonly Border _progressFill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5), Width = 0 };
+    private readonly Image _tileArt = new() { Width = TileArtSize, Height = TileArtSize, Stretch = Stretch.UniformToFill };
+    private readonly Border _tileArtHost;
+    private readonly TextBlock _app = Text(11.5, "BarTextDim");
+    private readonly Border _progressFill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2), Width = 0 };
 
     private MediaManager? _manager;
     private MediaSession? _session;
@@ -53,15 +60,19 @@ internal sealed class NowPlayingWidget : IWidget
 
         var play = Control(_playGlyph, () => _session?.TryTogglePlayPauseAsync());
         _next = Control(Glyph(""), () => _session?.TrySkipNextAsync());
+        _tileArt.Clip = new RectangleGeometry(new Rect(0, 0, TileArtSize, TileArtSize), 5, 5);
+        _tileArtHost = new Border { Child = _tileArt, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        RenderOptions.SetBitmapScalingMode(_tileArt, BitmapScalingMode.HighQuality);
         Tile = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Visibility = Visibility.Collapsed,
             Children =
             {
+                _tileArtHost,
                 new StackPanel
                 {
-                    MaxWidth = 150, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0),
+                    MaxWidth = 140, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0),
                     Children = { _title, _artist },
                 },
                 play,
@@ -69,16 +80,24 @@ internal sealed class NowPlayingWidget : IWidget
             },
         };
 
-        _art.Clip = new RectangleGeometry(new Rect(0, 0, ArtSize, ArtSize), 6, 6);
+        _art.Clip = new RectangleGeometry(new Rect(0, 0, ArtSize, ArtSize), 8, 8);
         _cardPrev = Control(Glyph("", 14), () => _session?.TrySkipPreviousAsync());
         _cardNext = Control(Glyph("", 14), () => _session?.TrySkipNextAsync());
         var cardPlay = Control(_cardPlayGlyph, () => _session?.TryTogglePlayPauseAsync());
 
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { _cardTitle, _cardArtist, _cardAlbum } };
-        var top = new DockPanel { Children = { new Border { Background = Fill(0x1A), CornerRadius = new CornerRadius(6), Child = _art }, info } };
+        var top = new DockPanel { Children = { new Border { Background = Brush("SegmentTrack"), CornerRadius = new CornerRadius(8), Child = _art }, info } };
         DockPanel.SetDock(top.Children[0], Dock.Left);
 
-        _progressFill.Background = (Brush)Application.Current.Resources["BarText"];
+        _progressFill.Background = Brush("BarText");
+        var ignore = Control(Text(11.5, "BarTextDim"), IgnoreApp);
+        ((TextBlock)ignore.Content).Text = "Ignore this app";
+        ignore.ToolTip = "Now playing skips it from now on. Undo this in settings, under Widgets.";
+        ignore.Margin = new Thickness(0, -6, -6, -6);
+        var source = new DockPanel { Margin = new Thickness(0, 6, 0, 0), Children = { ignore, _app } };
+        DockPanel.SetDock(ignore, Dock.Right);
+        _app.VerticalAlignment = VerticalAlignment.Center;
+        _app.TextTrimming = TextTrimming.CharacterEllipsis;
         var times = new DockPanel { Margin = new Thickness(0, 4, 0, 0), LastChildFill = false, Children = { _elapsed, _total } };
         DockPanel.SetDock(_total, Dock.Right);
 
@@ -89,13 +108,14 @@ internal sealed class NowPlayingWidget : IWidget
             Children =
             {
                 top,
-                new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Fill(0x33), Margin = new Thickness(0, 12, 0, 0), Child = _progressFill },
+                new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Brush("Track"), Margin = new Thickness(0, 14, 0, 0), Child = _progressFill },
                 times,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _cardPrev, cardPlay, _cardNext } },
+                source,
             },
         };
 
-        // Cover art, position events and the progress tick exist only while the card is open: some players
+        // Position events and the progress tick exist only while the card is open: some players
         // (Spotify) report their position every second, which costs CPU for nothing while it's closed.
         Details.IsVisibleChanged += (_, _) =>
         {
@@ -105,12 +125,10 @@ internal sealed class NowPlayingWidget : IWidget
                 UpdateTimeline();
                 UpdateProgress();
                 _progressTick.Start();
-                _ = LoadArt();
             }
             else
             {
                 _progressTick.Stop();
-                _art.Source = null;
             }
         };
         _progressTick.Tick += (_, _) => UpdateProgress();
@@ -119,6 +137,8 @@ internal sealed class NowPlayingWidget : IWidget
     public void Start()
     {
         _running = true;
+        AppSettings.Current.PropertyChanged -= OnSettingChanged;
+        AppSettings.Current.PropertyChanged += OnSettingChanged;
         if (_manager is not null) Guarded(Attach);
         else _ = RequestManager();
     }
@@ -126,7 +146,12 @@ internal sealed class NowPlayingWidget : IWidget
     public void Stop()
     {
         _running = false;
-        if (_manager is not null) Guarded(() => _manager.CurrentSessionChanged -= OnSessionChanged);
+        AppSettings.Current.PropertyChanged -= OnSettingChanged;
+        if (_manager is not null)
+        {
+            Guarded(() => _manager.CurrentSessionChanged -= OnSessionChanged);
+            Guarded(() => _manager.SessionsChanged -= OnSessionsChanged);
+        }
         SetSession(null, refresh: false);
     }
 
@@ -159,8 +184,36 @@ internal sealed class NowPlayingWidget : IWidget
     private void Attach()
     {
         _manager!.CurrentSessionChanged += OnSessionChanged;
-        SetSession(_manager.GetCurrentSession(), refresh: true);
+        _manager.SessionsChanged += OnSessionsChanged;
+        SetSession(Pick(_manager), refresh: true);
     }
+
+    /// <summary>The app Windows calls current, unless it's ignored: then the first other one, a playing one if there is any.</summary>
+    private static MediaSession? Pick(MediaManager manager)
+    {
+        var ignored = AppSettings.Current.IgnoredPlayers;
+        if (manager.GetCurrentSession() is not { } current) return null;
+        if (!ignored.Contains(current.SourceAppUserModelId)) return current;
+        return manager.GetSessions().Where(s => !ignored.Contains(s.SourceAppUserModelId))
+            .OrderByDescending(s => s.GetPlaybackInfo()?.PlaybackStatus == PlaybackStatus.Playing).FirstOrDefault();
+    }
+
+    private object? IgnoreApp()
+    {
+        if (_session?.SourceAppUserModelId is { Length: > 0 } app && !AppSettings.Current.IgnoredPlayers.Contains(app))
+            AppSettings.Current.IgnoredPlayers = [.. AppSettings.Current.IgnoredPlayers, app];
+        return null;
+    }
+
+    private void OnSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppSettings.IgnoredPlayers) && _manager is { } manager) Guarded(() => SetSession(Pick(manager), refresh: true));
+    }
+
+    /// <summary>A player's name as people know it. Its ID can be the bare name of its program.</summary>
+    public static string NameOf(string app) =>
+        ShellInterop.GetDisplayName(ShellInterop.AppsFolderPath(app))
+        ?? (app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? app[..^4] : app);
 
     /// <summary>
     /// A player can close between any two lines here, and every call to it then throws. That's no fault of the bar's,
@@ -183,7 +236,14 @@ internal sealed class NowPlayingWidget : IWidget
     private void OnSessionChanged(MediaManager sender, CurrentSessionChangedEventArgs e) =>
         _ui.BeginInvoke(() =>
         {
-            if (_running) Guarded(() => SetSession(sender.GetCurrentSession(), refresh: true));
+            if (_running) Guarded(() => SetSession(Pick(sender), refresh: true));
+        });
+
+    // Only matters while an ignored app is the current one: which others there are to show instead.
+    private void OnSessionsChanged(MediaManager sender, SessionsChangedEventArgs e) =>
+        _ui.BeginInvoke(() =>
+        {
+            if (_running && AppSettings.Current.IgnoredPlayers.Count > 0) Guarded(() => SetSession(Pick(sender), refresh: true));
         });
 
     private void OnMediaChanged(MediaSession sender, MediaPropertiesChangedEventArgs e) =>
@@ -256,8 +316,14 @@ internal sealed class NowPlayingWidget : IWidget
             SetText(_cardTitle, media.Title);
             SetText(_cardArtist, media.Artist);
             SetText(_cardAlbum, media.AlbumTitle);
+            string app = session.SourceAppUserModelId ?? "";
+            if (_app.Tag as string != app)
+            {
+                _app.Tag = app;
+                SetText(_app, NameOf(app));
+            }
             _thumbnail = media.Thumbnail;
-            if (Details.IsVisible) _ = LoadArt();
+            _ = LoadArt();
         }
         catch (Exception)
         {
@@ -293,7 +359,7 @@ internal sealed class NowPlayingWidget : IWidget
         var thumbnail = _thumbnail;
         if (thumbnail is null)
         {
-            _art.Source = null;
+            ShowArt(null);
             return;
         }
         try
@@ -311,12 +377,21 @@ internal sealed class NowPlayingWidget : IWidget
             image.StreamSource = copy;
             image.EndInit();
             image.Freeze();
-            if (thumbnail == _thumbnail && Details.IsVisible) _art.Source = image;
+            if (thumbnail == _thumbnail) ShowArt(image);
         }
         catch (Exception)
         {
-            _art.Source = null;
+            if (thumbnail == _thumbnail) ShowArt(null);
         }
+    }
+
+    // The progress line takes the cover's colour, as an app's tile takes its icon's.
+    private void ShowArt(ImageSource? image)
+    {
+        _art.Source = _tileArt.Source = image;
+        _tileArtHost.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        _progressFill.Background = ThemeResources.ColourOf(image) is { } colour
+            ? ThemeResources.Brush(ThemeResources.ToColor(AppColour.For(colour, ThemeResources.IsLight))) : Brush("BarText");
     }
 
     private static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
@@ -360,10 +435,5 @@ internal sealed class NowPlayingWidget : IWidget
         return button;
     }
 
-    private static SolidColorBrush Fill(byte alpha)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xFF, 0xFF, 0xFF));
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
 }

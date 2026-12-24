@@ -1,6 +1,7 @@
 <Application x:Class="TaskBarOne.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:theme="clr-namespace:TaskBarOne.Theme"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
@@ -9,36 +10,50 @@
         <sys:Double x:Key="TaskTileWidth">40</sys:Double>
         <sys:Double x:Key="TaskTileHeight">36</sys:Double>
 
-        <SolidColorBrush x:Key="BarBackground" Color="#E61C1C1E" />
-        <SolidColorBrush x:Key="BarEdge" Color="#14FFFFFF" />
-        <SolidColorBrush x:Key="BarText" Color="#F2FFFFFF" />
-        <SolidColorBrush x:Key="BarTextDim" Color="#B3FFFFFF" />
-        <SolidColorBrush x:Key="HoverFill" Color="#1FFFFFFF" />
-        <SolidColorBrush x:Key="PressFill" Color="#14FFFFFF" />
-        <SolidColorBrush x:Key="FlashFill" Color="#66E8912D" />
-        <SolidColorBrush x:Key="Accent" Color="#4CC2FF" />
-        <SolidColorBrush x:Key="FlashAccent" Color="#F0A040" />
-        <SolidColorBrush x:Key="IdlePill" Color="#8CFFFFFF" />
+        <!-- The colours come from Theme/Palette.cs, worked out from the bar's own colour and set before any window opens. -->
 
-        <!-- A flat, rounded button that only shows a fill on hover/press. -->
+        <!-- Three roundings: small things inside others, tiles you point at, and whole pop-ups. -->
+        <CornerRadius x:Key="SmallRadius">5</CornerRadius>
+        <CornerRadius x:Key="TileRadius">8</CornerRadius>
+        <CornerRadius x:Key="FlyoutRadius">12</CornerRadius>
+
+        <!-- One timing for everything that answers the cursor: quick to light up, slower to let go. -->
+        <Storyboard x:Key="FadeIn"><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.09" /></Storyboard>
+        <Storyboard x:Key="FadeOut"><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.22" /></Storyboard>
+
+        <!-- Keyboard focus: a ring just outside whatever has it. -->
+        <Style x:Key="FocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="9" BorderBrush="{DynamicResource Accent}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A flat, rounded button that lights up softly under the cursor. -->
         <Style x:Key="BarButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="8,0" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
-                                Padding="{TemplateBinding Padding}" Margin="2,6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Grid Margin="2,6" Background="Transparent">
+                            <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource TileRadius}" Opacity="0" />
+                            <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource TileRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverFill}" />
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PressFill}" />
+                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -47,16 +62,14 @@
         </Style>
 
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <SolidColorBrush x:Key="FlyoutBackground" Color="#F2242428" />
-        <SolidColorBrush x:Key="FlyoutEdge" Color="#30FFFFFF" />
 
         <!-- Hover-only rounded fill for small non-button targets (tray icons, show-desktop). -->
         <Style x:Key="HoverTile" TargetType="Border">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource HoverFill}" />
+                    <Setter Property="Background" Value="{DynamicResource HoverFill}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -65,27 +78,30 @@
         <Style TargetType="ContextMenu">
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
-            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="FontSize" Value="13" />
+            <!-- The room for the shadow shouldn't push the menu away from the cursor. -->
+            <Setter Property="HorizontalOffset" Value="-10" />
             <Setter Property="HasDropShadow" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{StaticResource FlyoutBackground}" BorderBrush="{StaticResource FlyoutEdge}"
-                                BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="200">
+                        <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
+                                       BorderThickness="1" CornerRadius="{StaticResource FlyoutRadius}" Padding="5" MinWidth="220"
+                                       Margin="10" ShadowReach="10" theme:Motion.Rises="True">
                             <ItemsPresenter />
-                        </Border>
+                        </theme:Surface>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <Style TargetType="MenuItem">
-            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,6">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="{StaticResource TileRadius}" Padding="9,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="26" />
@@ -95,23 +111,23 @@
                                 <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16"
                                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12"
-                                           VerticalAlignment="Center" Visibility="Collapsed" Foreground="{StaticResource Accent}" />
+                                           VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource Accent}" />
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"
                                                   RecognizesAccessKey="True" />
                                 <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
-                                           Foreground="{StaticResource BarTextDim}" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverFill}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="{StaticResource BarTextDim}" />
+                                <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -124,7 +140,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Separator">
-                        <Rectangle Height="1" Margin="6,4" Fill="{StaticResource FlyoutEdge}" />
+                        <Rectangle Height="1" Margin="6,4" Fill="{DynamicResource FlyoutEdge}" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -133,42 +149,66 @@
         <Style TargetType="ToolTip">
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
-            <Setter Property="Foreground" Value="{StaticResource BarText}" />
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="HasDropShadow" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToolTip">
-                        <Border Background="{StaticResource FlyoutBackground}" BorderBrush="{StaticResource FlyoutEdge}"
-                                BorderThickness="1" CornerRadius="6" Padding="8,5">
+                        <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
+                                       BorderThickness="1" CornerRadius="{StaticResource TileRadius}" Padding="10,6" Margin="6" ShadowReach="6">
                             <ContentPresenter />
-                        </Border>
+                        </theme:Surface>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- Start and app icons: no hover or press fill. The open app in front gets a glow inside its icon instead. -->
+        <!-- Start, app icons and folder stacks. The hover tile leaves the same space above and below in a bar and in a dock
+             (HoverInset), and isn't there while icons magnify: growing is their answer to the cursor then. -->
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Margin="2,6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Grid Background="Transparent">
+                            <Border Margin="{DynamicResource HoverInset}" Visibility="{DynamicResource HoverTileVisibility}">
+                                <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource TileRadius}" Opacity="0" />
+                            </Border>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,6" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- App icons: an amber fill while the app asks for attention. -->
-        <Style x:Key="TaskButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsFlashing}" Value="True">
-                    <Setter Property="Background" Value="{StaticResource FlashFill}" />
-                </DataTrigger>
-            </Style.Triggers>
+        <!-- App icons bring their own tile and marker (TaskbarWindow.xaml); this only keeps the hover tile under them. -->
+        <Style x:Key="TaskButton" TargetType="Button" BasedOn="{StaticResource IconButton}" />
+
+        <!-- The body of every pop-up. -->
+        <Style x:Key="Flyout" TargetType="theme:Surface">
+            <Setter Property="Background" Value="{DynamicResource FlyoutBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlyoutEdge}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource FlyoutRadius}" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Margin" Value="12" />
+            <Setter Property="ShadowReach" Value="12" />
+            <Setter Property="theme:Motion.Rises" Value="True" />
+            <Setter Property="UseLayoutRounding" Value="True" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextHintingMode" Value="Fixed" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource BarText}" />
         </Style>
     </Application.Resources>
 </Application>

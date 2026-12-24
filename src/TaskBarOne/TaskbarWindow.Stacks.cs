@@ -56,6 +56,7 @@ public partial class TaskbarWindow
         icon.Children.Add(new Tasks.CrispIcon { Source = Tasks.IconSizes.Load(stack.Path) });
 
         var tile = new Grid { Children = { icon } };
+        Theme.Motion.SetSprings(tile, true);
         tile.SetResourceReference(WidthProperty, "TaskTileWidth");
         tile.SetResourceReference(HeightProperty, "TaskTileHeight");
 
