@@ -72,3 +72,9 @@ foreach ($name in $cases.Keys) {
 }
 Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Tee-Object "$out/log.txt" -Append
 Remove-Item $paper
+
+# The pictures again, as text in the log, for a reader who can open the log but not the attached files.
+foreach ($file in Get-ChildItem $out -Filter *.png) {
+    $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+    for ($i = 0; $i -lt $text.Length; $i += 8000) { "PIC $($file.BaseName) $($text.Substring($i, [Math]::Min(8000, $text.Length - $i)))" }
+}
