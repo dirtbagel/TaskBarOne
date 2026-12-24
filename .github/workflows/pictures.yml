@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
+      # A new Windows holds notifications back for its first hour, and this one is always new.
+      - run: (Get-Content src/TaskBarOne/Notices/TrayNotices.cs -Raw).Replace('|| state == QUNS', '|| state == 6 || state == QUNS') | Set-Content src/TaskBarOne/Notices/TrayNotices.cs
       - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
       - shell: pwsh
         run: ./tools/pictures.ps1

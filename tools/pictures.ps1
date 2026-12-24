@@ -1,11 +1,17 @@
 # Runs the test copy with several settings and photographs each. For GitHub's Windows machine only.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type @'
+Add-Type -ReferencedAssemblies System.Drawing.Primitives @'
 using System; using System.Runtime.InteropServices;
 public static class Native {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern void mouse_event(int flags, int x, int y, int data, IntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point p);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+  public static string Under(int x, int y) { var s = new System.Text.StringBuilder(200); GetClassName(WindowFromPoint(new System.Drawing.Point(x, y)), s, 200); return s.ToString(); }
+  public static int Notify() { int s; SHQueryUserNotificationState(out s); return s; }
 }
 '@
 [Native]::SetProcessDPIAware() | Out-Null
@@ -44,19 +50,24 @@ $cases = [ordered]@{
     'frosted-dock-14' = @{ Layout = 'Dock'; BarStyle = 'Frosted'; DockRoundness = 14 }
     'frosted-dock-24' = @{ Layout = 'Dock'; BarStyle = 'Frosted'; DockRoundness = 24; BarSize = 1.13 }
     'frosted-dock-4'  = @{ Layout = 'Dock'; BarStyle = 'Frosted'; DockRoundness = 4; BarSize = 0.91 }
+    'frosted-bar'     = @{ Layout = 'Bar'; BarStyle = 'Frosted' }
+    'frosted-hiding'  = @{ Layout = 'Bar'; BarStyle = 'Frosted'; AutoHide = $true }
+    'no-transparency' = @{ Layout = 'Dock'; BarStyle = 'Frosted' }
     'glass-dock'      = @{ Layout = 'Dock'; BarStyle = 'Glass' }
     'solid-bar'       = @{ Layout = 'Bar'; BarStyle = 'Solid'; BarSize = 1.27 }
 }
 foreach ($name in $cases.Keys) {
     [Native]::SetCursorPos(400, 200) | Out-Null
     $cases[$name] | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
+    Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize EnableTransparency ([int]($name -ne 'no-transparency'))
     $app = Start-Process $exe '--test' -PassThru
     Start-Sleep 7
     Shot $name
     if ($name -eq 'frosted-dock-14') {
         # The apps are centred: Start, then the three pins. Point at the middle one.
-        [Native]::SetCursorPos($screen.Width / 2 + 20, $screen.Height - 35) | Out-Null
-        Start-Sleep 1; [Native]::SetCursorPos($screen.Width / 2 + 22, $screen.Height - 34) | Out-Null
+        $x = [int]($screen.Width / 2); $y = $screen.Height - 35
+        foreach ($step in 0..6) { [Native]::mouse_event(0x8001, [int](($x + $step) * 65535 / $screen.Width), [int]($y * 65535 / $screen.Height), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+        "note: cursor $([Windows.Forms.Cursor]::Position), over $([Native]::Under($x, $y)), notification state $([Native]::Notify())"
         Start-Sleep 2; Shot 'name-on-hover'
         [Native]::SetCursorPos(400, 200) | Out-Null
         $tray = [Windows.Forms.NotifyIcon]::new()
