@@ -24,6 +24,7 @@ internal sealed class BlurHost : IDisposable
         {
             // Nothing of its own to paint, so Windows needn't keep a bitmap for it.
             _hwnd = NewWindow(WS_EX_NOREDIRECTIONBITMAP);
+            Shell.WindowChrome.StayInPeek(_hwnd);
             _cut = RoundedBlur.TryCreate(_hwnd);
             if (_cut is not null) return;
             DestroyWindow(_hwnd);
@@ -31,6 +32,7 @@ internal sealed class BlurHost : IDisposable
 
         // Layered only for whole-window opacity, so the blur can fade with the dock.
         _hwnd = NewWindow(WS_EX_LAYERED);
+        Shell.WindowChrome.StayInPeek(_hwnd);
         SetLayeredWindowAttributes(_hwnd, 0, _alpha, LWA_ALPHA);
         // Glass over the whole client area: the black background then counts as see-through, leaving only the blur.
         var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };

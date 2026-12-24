@@ -33,14 +33,15 @@ public partial class TaskbarWindow
         if (LayoutGrid.ActualWidth == 0 || TaskPill.ActualWidth == 0) return;
 
         double tile = AppSettings.Current.IconMetrics.Tile + 4; // with the space the button keeps either side
+        double gap = (double)FindResource("GapWidth") + 4;
         // Everything in the row that isn't an app: Start, widgets, stacks and the padding. Magnified icons' extra width isn't permanent.
         double others = TaskPill.ActualWidth - _spread - TaskList.ActualWidth
                         - (OverflowButton.Visibility == Visibility.Visible ? OverflowButton.ActualWidth : 0);
         var present = _barItems.Present;
-        int fit = OverflowMath.Fitting(room - others - 4, tile, present.Count);
+        int fit = OverflowMath.Fitting(room - others - 4, present.Select(i => i.IsGap ? gap : tile).ToList(), tile);
 
         for (int i = 0; i < present.Count; i++) present[i].IsTucked = i >= fit;
-        var tucked = present.Skip(fit).ToList();
+        var tucked = present.Skip(fit).Where(i => !i.IsGap).ToList();
         OverflowButton.Visibility = tucked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (tucked.Count == 0) OverflowFlyout.IsOpen = false;
         if (OverflowList.ItemsSource is not List<BarItem> shown || !shown.SequenceEqual(tucked)) OverflowList.ItemsSource = tucked;
@@ -63,6 +64,11 @@ public partial class TaskbarWindow
     {
         OverflowFlyout.IsOpen = false;
         if (ItemOf(sender) is not { } item) return;
+        if (item.IsFolder)
+        {
+            ToggleGroupFan(OverflowButton, item);
+            return;
+        }
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) item.Launch();
         else item.Activate();
     }

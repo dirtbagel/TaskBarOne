@@ -18,6 +18,7 @@ public sealed class BarItems : IDisposable
     private readonly IntPtr _monitor;
     private readonly bool _isPrimary;
     private readonly Dictionary<TaskGroup, BarItem> _items = new();
+    private readonly Dictionary<string, BarItem> _folders = new();
 
     // Every group is watched, not just the ones shown here: a window moving onto this monitor has to be noticed.
     private readonly HashSet<TaskGroup> _watched = new();
@@ -29,6 +30,7 @@ public sealed class BarItems : IDisposable
         _isPrimary = isPrimary;
 
         _groups.Groups.CollectionChanged += OnGroupsChanged;
+        _groups.FoldersChanged += OnFoldersChanged;
         AppSettings.Current.PropertyChanged += OnSettingChanged;
         Rebuild();
     }
@@ -38,8 +40,10 @@ public sealed class BarItems : IDisposable
     public void Dispose()
     {
         _groups.Groups.CollectionChanged -= OnGroupsChanged;
+        _groups.FoldersChanged -= OnFoldersChanged;
         AppSettings.Current.PropertyChanged -= OnSettingChanged;
         foreach (var group in _watched) group.PropertyChanged -= OnGroupChanged;
+        foreach (var item in _folders.Values) item.Detach();
         foreach (var item in _items.Values) item.Detach();
     }
 
@@ -74,6 +78,43 @@ public sealed class BarItems : IDisposable
         return item;
     }
 
+    private void OnFoldersChanged(object? sender, EventArgs e)
+    {
+        Rebuild();
+        foreach (var folder in _folders.Values) folder.Refresh(); // it may just have a new name
+    }
+
+    /// <summary>What the bar shows, in order: each app, or once, where its first app is, the group it's in.</summary>
+    private List<BarItem> Wanted()
+    {
+        var wanted = new List<BarItem>();
+        var inside = new Dictionary<string, List<BarItem>>();
+        foreach (var group in _groups.Groups.Where(Belongs))
+        {
+            var item = ItemFor(group);
+            if (_groups.FolderOf(group) is not { } folder)
+            {
+                wanted.Add(item);
+                continue;
+            }
+            if (!inside.TryGetValue(folder.Id, out var members))
+            {
+                inside[folder.Id] = members = [];
+                if (!_folders.TryGetValue(folder.Id, out var icon))
+                    _folders[folder.Id] = icon = new BarItem(folder.Id, () => NameOf(folder.Id));
+                wanted.Add(icon);
+            }
+            members.Add(item);
+        }
+        foreach (var (id, members) in inside) _folders[id].SetMembers(members);
+        foreach (string gone in _folders.Keys.Where(id => !inside.ContainsKey(id)).ToList())
+            if (_folders.Remove(gone, out var icon)) icon.Detach();
+        return wanted;
+    }
+
+    private string NameOf(string folder) =>
+        _groups.Groups.Select(_groups.FolderOf).FirstOrDefault(f => f?.Id == folder)?.Name ?? "";
+
     private void OnGroupsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Rebuild();
 
     private void OnGroupChanged(object? sender, PropertyChangedEventArgs e) => Rebuild();
@@ -97,7 +138,7 @@ public sealed class BarItems : IDisposable
         foreach (var group in _groups.Groups.Where(_watched.Add))
             group.PropertyChanged += OnGroupChanged;
 
-        var wanted = _groups.Groups.Where(Belongs).Select(ItemFor).ToList();
+        var wanted = Wanted();
 
         // Icons that go shrink away first; one that comes back before then just stays.
         foreach (var item in Items)
@@ -118,8 +159,14 @@ public sealed class BarItems : IDisposable
         }
     }
 
-    /// <summary>The open icons, without any still animating away (Win+number counts these).</summary>
+    /// <summary>The icons, without any still animating away.</summary>
     public IReadOnlyList<BarItem> Present => Items.Where(i => !i.IsLeaving).ToList();
+
+    /// <summary>The ones Win+number counts: not dividers and spacers.</summary>
+    public IReadOnlyList<BarItem> Numbered => Items.Where(i => !i.IsLeaving && !i.IsGap).ToList();
+
+    /// <summary>The icon a window is behind, if it's on this bar.</summary>
+    public BarItem? Holding(ApplicationWindow window) => Items.FirstOrDefault(i => !i.IsLeaving && i.Windows.Contains(window));
 
     private void DropLater(BarItem item)
     {

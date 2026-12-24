@@ -152,6 +152,21 @@
                                                   RecognizesAccessKey="True" />
                                 <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
                                            Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" />
+                                <!-- A menu of its own opens beside it. -->
+                                <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="24,0,0,0"
+                                           Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" Visibility="Collapsed" />
+                                <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="2" VerticalOffset="-16" AllowsTransparency="True" Focusable="False"
+                                       IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Grid>
+                                        <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
+                                                       BorderThickness="1" CornerRadius="{StaticResource FlyoutRadius}" Padding="5" MinWidth="200"
+                                                       Margin="10" ShadowReach="10" theme:Motion.Rises="True">
+                                            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                                <ItemsPresenter />
+                                            </ScrollViewer>
+                                        </theme:Surface>
+                                    </Grid>
+                                </Popup>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -162,10 +177,66 @@
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed" />
                             </Trigger>
+                            <Trigger Property="HasItems" Value="True">
+                                <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A menu line that holds controls: it isn't something to pick, so it doesn't light up. -->
+        <Style x:Key="MenuRow" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border Background="Transparent" Padding="9,7">
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A thin rounded slider for menus, filled up to its knob. -->
+        <Style x:Key="MenuSliderPart" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MenuSlider" TargetType="Slider">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track" Height="20">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource MenuSliderPart}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource MenuSliderPart}" Background="{DynamicResource Track}" Command="Slider.IncreaseLarge" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Width="14" Height="14" Fill="White" Stroke="#30000000" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

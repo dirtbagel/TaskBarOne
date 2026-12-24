@@ -37,6 +37,8 @@ public partial class App : Application
     private Notices.TrayNotices? _notices;
     private readonly List<TaskbarWindow> _bars = new();
     private readonly DispatcherTimer _rebuildDelay = new() { Interval = TimeSpan.FromSeconds(1) };
+    // And once more: after sleep, monitors can take seconds to come back, one at a time, and the last one without a word.
+    private readonly DispatcherTimer _recheckDelay = new() { Interval = TimeSpan.FromSeconds(5) };
     // Re-fetching icons is slow, so a size being dragged waits until it settles.
     private readonly DispatcherTimer _iconDelay = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private string _screenSignature = "";
@@ -105,6 +107,7 @@ public partial class App : Application
             _notices = new Notices.TrayNotices(tray, () => _bars.FirstOrDefault()?.Handle ?? IntPtr.Zero);
 
         BuildBars();
+        _taskGroups.ButtonRect = window => _bars.Select(b => b.ButtonRect(window)).FirstOrDefault(r => r is not null);
         _shell.ExplorerHelper.HideExplorerTaskbar = true;
         _polling = new ShellPolling(_shell);
 
@@ -112,7 +115,12 @@ public partial class App : Application
         _rebuildDelay.Tick += (_, _) =>
         {
             _rebuildDelay.Stop();
-            if (ScreenSignature() != _screenSignature) BuildBars();
+            CheckBars();
+        };
+        _recheckDelay.Tick += (_, _) =>
+        {
+            _recheckDelay.Stop();
+            CheckBars();
         };
         _iconDelay.Tick += (_, _) =>
         {
@@ -120,6 +128,8 @@ public partial class App : Application
             UpdateIconPixels();
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
         AppSettings.Current.PropertyChanged += OnSettingChanged;
 
         if (Environment.GetEnvironmentVariable("TASKBARONE_DEBUG_MEMORY") == "1")
@@ -139,9 +149,8 @@ public partial class App : Application
             probe.Start();
         }
 
-        // Win+number follows the main bar's order, which is how Windows numbers them.
-        _winKeys = new WinNumberKeys((index, shift) => _bars.FirstOrDefault()?.ActivateByIndex(index, shift),
-                                     () => _bars.ForEach(b => b.OnStartKey()));
+        ListenForKeys();
+        _motion = new WindowMotion.WindowAnimator();
 
         // The highlight can follow the Windows accent colour, which can change while we run.
         try
@@ -165,12 +174,59 @@ public partial class App : Application
     }
 
     private WinNumberKeys? _winKeys;
+    private WindowMotion.WindowAnimator? _motion;
 
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    // Win+number follows the main bar's order, which is how Windows numbers them.
+    private void ListenForKeys()
     {
-        _rebuildDelay.Stop();
-        _rebuildDelay.Start();
-    });
+        _winKeys?.Dispose();
+        _winKeys = new WinNumberKeys((index, shift) => _bars.FirstOrDefault()?.ActivateByIndex(index, shift),
+                                     () => _bars.ForEach(b => b.OnStartKey()));
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(CheckSoon);
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Dispatcher.BeginInvoke(ComeBack);
+    }
+
+    // Newer PCs sleep without calling it that, but they do lock.
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+            Dispatcher.BeginInvoke(ComeBack);
+    }
+
+    /// <summary>Awake again, or unlocked: whatever may have been lost meanwhile is picked up again.</summary>
+    private void ComeBack()
+    {
+        if (_shuttingDown) return;
+        // Windows drops a keyboard hook that was too slow to answer while the PC was falling asleep, and locking with
+        // Win+L leaves the Win key held as far as the old one knows.
+        ListenForKeys();
+        _status?.Volume.Rebind();
+        _status?.Network.Refresh();
+        _status?.Battery.Refresh();
+        CheckSoon();
+    }
+
+    private void CheckSoon()
+    {
+        if (_shuttingDown) return;
+        foreach (var timer in new[] { _rebuildDelay, _recheckDelay })
+        {
+            timer.Stop();
+            timer.Start();
+        }
+    }
+
+    // New bars if the monitors changed or one has strayed; otherwise only back on top.
+    private void CheckBars()
+    {
+        if (ScreenSignature() != _screenSignature || _bars.Any(b => !b.IsInPlace)) BuildBars();
+        else _bars.ForEach(b => b.Recheck());
+    }
 
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -317,9 +373,10 @@ public partial class App : Application
         _taskGroups.RefreshIcons();
     }
 
-    // Monitor layout and scaling; display-change events also fire for things that don't affect the bars.
+    // Monitor layout and scaling; display-change events also fire for things that don't affect the bars. The handle too:
+    // a monitor that was off for a moment comes back the same but for that, and the bars go by it.
     private static string ScreenSignature() => string.Join("|", AppBarScreen.FromAllScreens()
-        .Select(s => $"{MonitorMetrics.StableId(s.DeviceName)}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}"));
+        .Select(s => $"{MonitorMetrics.StableId(s.DeviceName)}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}:{s.HMonitor}"));
 
     /// <summary>Closes, does something while nothing is running (such as replacing the settings), and starts again.</summary>
     internal void RestartWith(Action meanwhile)
@@ -340,8 +397,12 @@ public partial class App : Application
         {
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             AppSettings.Current.PropertyChanged -= OnSettingChanged;
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
             _rebuildDelay.Stop();
+            _recheckDelay.Stop();
             _iconDelay.Stop();
+            _motion?.Dispose();
             _updateTimer.Stop();
             _showSettingsWait?.Unregister(null);
             _winKeys?.Dispose();

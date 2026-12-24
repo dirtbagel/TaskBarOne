@@ -37,12 +37,14 @@ public sealed class VolumeStatus : INotifyPropertyChanged, IDisposable
     public int Percent { get; private set; }
     public bool IsMuted { get; private set; }
 
+    public string Glyph => GlyphFor(Percent, !HasDevice || IsMuted);
+
     // Segoe Fluent Icons: muted, then 0 / 1 / 2 / 3 waves.
-    public string Glyph => !HasDevice || IsMuted ? ""
-        : Percent == 0 ? ""
-        : Percent < 34 ? ""
-        : Percent < 67 ? ""
-        : "";
+    internal static string GlyphFor(int percent, bool muted) => muted ? "\uE74F"
+        : percent == 0 ? "\uE992"
+        : percent < 34 ? "\uE993"
+        : percent < 67 ? "\uE994"
+        : "\uE995";
 
     public string ToolTipText => !HasDevice ? "No audio output" : IsMuted ? $"Muted ({Percent}%)" : $"Volume: {Percent}%";
 
@@ -77,6 +79,9 @@ public sealed class VolumeStatus : INotifyPropertyChanged, IDisposable
             Log.Error("Couldn't toggle mute", ex);
         }
     }
+
+    /// <summary>After sleep the device can be a new one with no word of it, and the old one no longer answers.</summary>
+    public void Rebind() => BindDefaultDevice();
 
     public void Dispose()
     {
@@ -171,11 +176,18 @@ public sealed class VolumeStatus : INotifyPropertyChanged, IDisposable
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMMDeviceEnumerator
     {
-        void EnumAudioEndpoints(EDataFlow dataFlow, int stateMask, out IntPtr devices);
+        void EnumAudioEndpoints(EDataFlow dataFlow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role, out IMMDevice endpoint);
         void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         [PreserveSig] int RegisterEndpointNotificationCallback(IMMNotificationClient client);
         [PreserveSig] int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMMDeviceCollection
+    {
+        void GetCount(out uint count);
+        void Item(uint index, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

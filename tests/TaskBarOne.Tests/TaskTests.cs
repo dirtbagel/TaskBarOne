@@ -12,7 +12,11 @@ public class TaskTests
     [InlineData(10, 5, 1)]    // never none at all
     [InlineData(10, 0, 0)]
     public void Apps_that_do_not_fit_are_tucked_away(double room, int apps, int shown) =>
-        Assert.Equal(shown, OverflowMath.Fitting(room, 44, apps));
+        Assert.Equal(shown, OverflowMath.Fitting(room, Enumerable.Repeat(44.0, apps).ToList(), 44));
+
+    [Fact]
+    public void Dividers_take_less_room_than_apps() =>
+        Assert.Equal(3, OverflowMath.Fitting(44 + 44 + 10 + 44, [44, 10, 44, 44, 44], 44));
 
     // Well-known names, listed by people who examine these files.
     [Theory]

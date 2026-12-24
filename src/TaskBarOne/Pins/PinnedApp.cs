@@ -16,7 +16,14 @@ public enum PinKind
     App,
     /// <summary>A program file pinned from one of its open windows.</summary>
     Program,
+    /// <summary>Not an app: a thin line between two sections of the bar.</summary>
+    Divider,
+    /// <summary>Not an app: an empty gap between two sections.</summary>
+    Spacer,
 }
+
+/// <summary>Several pinned apps behind one icon. Which ones is written on the pins themselves (<see cref="PinnedApp.Folder"/>).</summary>
+public sealed record PinFolder(string Id, string Name);
 
 public sealed class PinnedApp
 {
@@ -31,6 +38,20 @@ public sealed class PinnedApp
     public string Target { get; set; } = "";
     public string Arguments { get; set; } = "";
 
+    /// <summary>The app group it's in (a <see cref="PinFolder"/>'s ID), or empty.</summary>
+    public string Folder { get; set; } = "";
+
+    /// <summary>A divider or a spacer rather than an app.</summary>
+    [JsonIgnore]
+    public bool IsGap => Kind is PinKind.Divider or PinKind.Spacer;
+
+    public static PinnedApp Gap(PinKind kind) => new()
+    {
+        Id = $"gap:{Guid.NewGuid():N}",
+        Kind = kind,
+        Name = kind == PinKind.Divider ? "Divider" : "Spacer",
+    };
+
     private ImageSource? _icon;
     private int[]? _iconSizes;
 
@@ -39,6 +60,7 @@ public sealed class PinnedApp
     {
         get
         {
+            if (IsGap) return null;
             if (_iconSizes != IconSizes.Current)
             {
                 _iconSizes = IconSizes.Current;
@@ -47,6 +69,9 @@ public sealed class PinnedApp
             return _icon;
         }
     }
+
+    /// <summary>The icon at another size than the bars use, in device pixels. Can be called from another thread.</summary>
+    public ImageSource? IconAt(int px) => ShellInterop.GetIcon(ParsingName, px);
 
     [JsonIgnore]
     private string ParsingName => Kind == PinKind.App ? ShellInterop.AppsFolderPath(Aumid) : Path;
@@ -123,6 +148,7 @@ public sealed class PinnedApp
 
     public void Launch()
     {
+        if (IsGap) return;
         try
         {
             switch (Kind)

@@ -113,7 +113,12 @@ public partial class TaskbarWindow
 
     private void InitZOrderRepair()
     {
-        _foregroundProc = (_, _, _, _, _, _, _) => Dispatcher.BeginInvoke(CheckZOrder, DispatcherPriority.Background);
+        _foregroundProc = (_, _, hwnd, _, _, _, _) => Dispatcher.BeginInvoke(() =>
+        {
+            CheckZOrder();
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            if (pid != Environment.ProcessId) CloseFan(); // another app came to the front
+        }, DispatcherPriority.Background);
         _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
                                           _foregroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         Closed += (_, _) =>

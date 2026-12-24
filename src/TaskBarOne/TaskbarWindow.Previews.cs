@@ -24,7 +24,7 @@ public partial class TaskbarWindow
         _previewHideDelay.Tick += (_, _) =>
         {
             _previewHideDelay.Stop();
-            HidePreviews();
+            if (_previews?.IsDragging != true) HidePreviews(); // it stays while one of its windows is dragged off
         };
         // A pending show firing after the bar closed (rebuilt by a settings or display change) would show a closed
         // window, which throws and took the whole bar down.
@@ -46,6 +46,7 @@ public partial class TaskbarWindow
                 _previews = new PreviewFlyout();
                 _previews.MouseEnter += (_, _) => _previewHideDelay.Stop();
                 _previews.MouseLeave += (_, _) => _previewHideDelay.Start();
+                _previews.DragEnded += (_, _) => _previewHideDelay.Start();
             }
             return _previews;
         }
@@ -65,7 +66,7 @@ public partial class TaskbarWindow
 
     private void Task_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (sender is not FrameworkElement anchor || ItemOf(sender) is not { } item) return;
+        if (sender is not FrameworkElement anchor || ItemOf(sender) is not { IsGap: false } item || _drag is not null) return;
         _hovered = (item, anchor);
         _previewHideDelay.Stop();
 
