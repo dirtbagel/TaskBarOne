@@ -69,6 +69,7 @@ public partial class TaskbarWindow
             Tag = stack,
             ToolTip = exists ? StackName(stack) : $"{StackName(stack)} (folder not found)",
         };
+        System.Windows.Automation.AutomationProperties.SetName(button, StackName(stack));
         ToolTipService.SetPlacement(button, IsTop ? PlacementMode.Bottom : PlacementMode.Top);
         button.PreviewMouseLeftButtonDown += (_, _) => _stackPressed = button;
         button.Click += (_, _) => ToggleStack(button, stack);

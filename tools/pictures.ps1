@@ -1,3 +1,4 @@
+param($part)
 # Runs the test copy with several settings and photographs each. For GitHub's Windows machine only.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -ReferencedAssemblies System.Drawing.Primitives @'
@@ -10,6 +11,7 @@ public static class Native {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
   public static string Rect(IntPtr h) { R r; GetWindowRect(h, out r); return r.ToString(); }
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern void mouse_event(int flags, int x, int y, int data, IntPtr extra);
@@ -120,18 +122,20 @@ $list = @(
     (Pin 'Character Map' "$s32\charmap.exe"))
 function Save-Pins { @{ Version = 1; KnownWindowsPins = @(); Pins = $list; Folders = @(@{ Id = 'tools'; Name = 'Tools' }) } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'pins.json') }
 Save-Pins
+$box = [Native]::FindWindow([NullString]::Value, 'System Properties'); if ($box -ne [IntPtr]::Zero) { [Native]::PostMessage($box, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
 $stacks = @(@{ Path = "$folder"; Sort = 'Newest'; View = 'Fan' })
-$H = $screen.Height
+$tall = $screen.Height
 
+if ($part -eq 'fan') {
 # 1. The dock with a group, a divider, a spacer and a stack; the fan.
 Start-Bar @{ Layout = 'Dock'; BarStyle = 'Frosted'; Stacks = $stacks }
 Shot 'dock'
 On 'Downloads'; Start-Sleep 1
 $r = Find 'Downloads'; $fx = if ($r) { [Math]::Max(0, [int]$r.X - 260) } else { 500 }
-Burst 'fan-opening' $fx 60 420 ($H - 60) 12 40 6 { Click }
+Burst 'fan-opening' $fx 60 420 ($tall - 60) 12 40 6 { Click }
 Start-Sleep 1; Shot 'fan'
 On 'budget 2026.csv'; Start-Sleep -Milliseconds 500; Shot 'fan-hover'
-Burst 'fan-closing' $fx 60 420 ($H - 60) 6 35 6 { Point 60 300; Click }
+Burst 'fan-closing' $fx 60 420 ($tall - 60) 6 35 6 { Point 60 300; Click }
 Start-Sleep 1
 On 'Tools'; Start-Sleep 2; Shot 'group-hover' 160
 Click; Start-Sleep 1; Shot 'group-fan'
@@ -141,19 +145,21 @@ On 'Tools'; Click right; Start-Sleep 1; Shot 'group-menu'; [Windows.Forms.SendKe
 On 'Character Map'; Click right; Start-Sleep 1; On 'Group with'; Start-Sleep 1; Shot 'app-menu'; [Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Away
 Stop-Bar 'fan'
 
+}
+if ($part -eq 'open') {
 # 2. Launch bounce, and windows opening in each style.
 foreach ($style in 'Rise', 'Drop', 'Glide', 'Spring', 'Windows') {
     Start-Bar @{ Layout = 'Dock'; WindowOpening = $style; WindowFocus = 'Settle' }
     $r = Find 'Character Map'
     if ($r) {
         On 'Character Map'
-        if ($style -eq 'Rise') { Burst 'bounce' ([int]$r.X - 40) ($H - 110) 130 110 14 60 7 { Click } } else { Click }
+        if ($style -eq 'Rise') { Burst 'bounce' ([int]$r.X - 40) ($tall - 110) 130 110 14 60 7 { Click } } else { Click }
         Start-Sleep 3; Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
     }
     # Where the window is, as often as can be asked.
     $p = Start-Process notepad -PassThru; $track = @(); $clock = [Diagnostics.Stopwatch]::StartNew(); $last = ''
     while ($clock.ElapsedMilliseconds -lt 3500) {
-        $h = [Native]::FindWindow('Notepad', $null)
+        $h = [Native]::FindWindow('Notepad', [NullString]::Value)
         if ($h -ne [IntPtr]::Zero) { $now = [Native]::Rect($h); if ($now -ne $last) { $track += "$($clock.ElapsedMilliseconds):$now"; $last = $now } }
         Start-Sleep -Milliseconds 4
     }
@@ -163,20 +169,24 @@ foreach ($style in 'Rise', 'Drop', 'Glide', 'Spring', 'Windows') {
     Stop-Bar $style
 }
 Start-Bar @{ Layout = 'Dock'; WindowOpening = 'Rise' }
-Burst 'opening-rise' 0 0 $screen.Width $H 12 45 4 { Start-Process notepad; while ([Native]::FindWindow('Notepad', $null) -eq [IntPtr]::Zero) { } }
+Burst 'opening-rise' 0 0 $screen.Width $tall 12 45 4 { Start-Process notepad; while ([Native]::FindWindow('Notepad', [NullString]::Value) -eq [IntPtr]::Zero) { } }
 Start-Sleep 2
 
+Stop-Bar 'opening'
+}
+if ($part -eq 'use') {
+Start-Bar @{ Layout = 'Dock' }; Start-Process notepad; Start-Sleep 2
 # 3. Switching windows.
 Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" '--no-first-run --no-default-browser-check --window-size=700,420 --window-position=150,120 about:blank'
 Start-Sleep 6
-On 'Notepad'; Burst 'focus-settle' 0 0 $screen.Width $H 9 30 3 { Click }
+On 'Notepad'; Burst 'focus-settle' 0 0 $screen.Width $tall 9 30 3 { Click }
 Start-Sleep 1; Shot 'after-focus'
 On 'Chrome'; Click; Start-Sleep 1
 
 # 4. Previews: name, cards, peek, close with the middle button.
 Start-Process notepad; Start-Sleep 3
 On 'Notepad'; Start-Sleep 1; Shot 'previews'
-$r = Find 'Notepad'; if ($r) { Point ([int]($r.X + $r.Width / 2 - 110)) ($H - 190); Start-Sleep 2; Shot 'peek' }
+if ($r = Find 'Notepad') { Point ([int]($r.X + $r.Width / 2 - 110)) ($tall - 150); Start-Sleep 2; Shot 'peek' }
 $before = @(Get-Process notepad).Count
 foreach ($x in 0x20, 0x40) { [Native]::mouse_event($x, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
 Start-Sleep 2; "note: middle click on a preview, notepads $before -> $(@(Get-Process notepad -ErrorAction SilentlyContinue).Count)"; Shot 'after-middle'
@@ -187,11 +197,11 @@ $a = Find 'Edge'; $b = Find 'Firefox'
 if ($a -and $b) {
     On 'Edge'; [Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); $y = [int]($a.Y + $a.Height / 2)
     $to = [int]($b.X + $b.Width / 2 + 14); $from = [int]($a.X + $a.Width / 2)
-    foreach ($i in 1..20) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 20) * 65535 / $screen.Width), [int]($y * 65535 / $H), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 25; if ($i -eq 12) { Shot 'drag' 120 } }
+    foreach ($i in 1..20) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 20) * 65535 / $screen.Width), [int]($y * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 25; if ($i -eq 12) { Shot 'drag' 120 } }
     [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1; Shot 'dragged' 120
     $a = Find 'Chrome'; $b = Find 'Firefox'
     On 'Chrome'; [Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); $to = [int]($b.X + $b.Width / 2 - 4); $from = [int]($a.X + $a.Width / 2)
-    foreach ($i in 1..16) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 16) * 65535 / $screen.Width), [int]($y * 65535 / $H), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 25 }
+    foreach ($i in 1..16) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 16) * 65535 / $screen.Width), [int]($y * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 25 }
     Start-Sleep -Milliseconds 700; Shot 'drag-group' 120
     [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1; Shot 'grouped' 120
     "note: pins now $((Get-Content (Join-Path $data 'pins.json') -Raw | ConvertFrom-Json).Pins | ForEach-Object { "$($_.Name)[$($_.Folder.Substring(0, [Math]::Min(4, $_.Folder.Length)))]" })"
@@ -204,8 +214,9 @@ Point 600 400; foreach ($i in 1..15) { [Native]::mouse_event(0x800, 0, 0, -120, 
 $mode = Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
 if ($mode) { Set-DisplayResolution -Width 1280 -Height 720 -Force; Start-Sleep 9; $screen = [Drawing.Rectangle]::new(0, 0, 1280, 720); Shot 'resized' }
 Stop-Bar 'the rest'
+}
 
-"--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
+"--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window' }
 
 foreach ($file in Get-ChildItem $out -Include *.png, *.jpg -Recurse) {
     $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
