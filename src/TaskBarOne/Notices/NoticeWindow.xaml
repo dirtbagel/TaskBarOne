@@ -4,7 +4,7 @@
         Title="TaskBarOne notification"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
         ShowActivated="False" Width="360" SizeToContent="Height"
-        Background="{StaticResource FlyoutBackground}" Foreground="{StaticResource BarText}" FontSize="13"
+        Background="{DynamicResource FlyoutBackground}" Foreground="{DynamicResource BarText}" FontSize="13"
         Cursor="Hand" MouseLeftButtonUp="Notice_Click" MouseEnter="Notice_MouseEnter" MouseLeave="Notice_MouseLeave">
     <!-- Rounded corners and the border come from Windows (WindowChrome.cs), as for the previews. -->
     <DockPanel Margin="14,12,10,14">
@@ -15,14 +15,14 @@
             </Button>
             <Image x:Name="AppIcon" DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,8,0"
                    RenderOptions.BitmapScalingMode="HighQuality" />
-            <TextBlock x:Name="AppName" FontSize="11.5" Foreground="{StaticResource BarTextDim}"
+            <TextBlock x:Name="AppName" FontSize="11.5" Foreground="{DynamicResource BarTextDim}"
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         </DockPanel>
         <Image x:Name="Picture" DockPanel.Dock="Left" Width="32" Height="32" Margin="0,2,12,0" VerticalAlignment="Top"
                RenderOptions.BitmapScalingMode="HighQuality" />
         <StackPanel Margin="0,0,6,0">
             <TextBlock x:Name="Heading" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock x:Name="Message" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap" Margin="0,2,0,0"
+            <TextBlock x:Name="Message" Foreground="{DynamicResource BarTextDim}" TextWrapping="Wrap" Margin="0,2,0,0"
                        MaxHeight="110" TextTrimming="CharacterEllipsis" />
         </StackPanel>
     </DockPanel>

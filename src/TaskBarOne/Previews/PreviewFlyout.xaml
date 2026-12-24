@@ -4,7 +4,7 @@
         Title="TaskBarOne previews"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
         ShowActivated="False" SizeToContent="WidthAndHeight"
-        Background="{StaticResource FlyoutBackground}" Foreground="{StaticResource BarText}" FontSize="12">
+        Background="{DynamicResource FlyoutBackground}" Foreground="{DynamicResource BarText}" FontSize="12">
     <!-- No AllowsTransparency: live previews from DWM don't draw into layered windows.
          Rounded corners and the border come from DWM instead (see code-behind). -->
     <Grid>

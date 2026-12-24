@@ -15,6 +15,13 @@
     <Compile Include="..\..\src\TaskBarOne\Log.cs" Link="App\Log.cs" />
     <Compile Include="..\..\src\TaskBarOne\Pins\AppMatch.cs" Link="App\AppMatch.cs" />
     <Compile Include="..\..\src\TaskBarOne\Tasks\PixelGrid.cs" Link="App\PixelGrid.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Tasks\OverflowMath.cs" Link="App\OverflowMath.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Shell\JumpListName.cs" Link="App\JumpListName.cs" />
+    <Compile Include="..\..\src\TaskBarOne\RestartRules.cs" Link="App\RestartRules.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Theme\Rgb.cs" Link="App\Rgb.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Theme\AppColour.cs" Link="App\AppColour.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Theme\Palette.cs" Link="App\Palette.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Theme\Looks.cs" Link="App\Looks.cs" />
     <Compile Include="..\..\src\TaskBarOne\Saving\*.cs" LinkBase="App" />
     <Compile Include="..\..\src\TaskBarOne\Settings\AppSettings.cs" Link="App\AppSettings.cs" />
     <Compile Include="..\..\src\TaskBarOne\Updates\*.cs" LinkBase="App" />

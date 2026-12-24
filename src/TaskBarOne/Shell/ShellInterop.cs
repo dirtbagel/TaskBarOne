@@ -111,7 +111,7 @@ internal static class ShellInterop
         return items;
     }
 
-    private static string ReadString(IPropertyStore store, PROPERTYKEY key)
+    internal static string ReadString(IPropertyStore store, PROPERTYKEY key)
     {
         var pv = new PROPVARIANT();
         try
@@ -205,7 +205,7 @@ internal static class ShellInterop
     private struct SIZE { public int cx, cy; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PROPERTYKEY
+    internal struct PROPERTYKEY
     {
         public Guid fmtid;
         public uint pid;
@@ -213,7 +213,7 @@ internal static class ShellInterop
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PROPVARIANT
+    internal struct PROPVARIANT
     {
         public ushort vt, r1, r2, r3;
         public IntPtr p, p2;
@@ -253,7 +253,7 @@ internal static class ShellInterop
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IPropertyStore
+    internal interface IPropertyStore
     {
         void GetCount(out uint cProps);
         void GetAt(uint iProp, out PROPERTYKEY pkey);

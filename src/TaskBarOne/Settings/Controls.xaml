@@ -1,0 +1,337 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:TaskBarOne.Settings">
+    <!-- What the settings and welcome windows are built from. Everything here can be reached and used from the keyboard. -->
+
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="2,0,0,14" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="2,20,0,8" />
+    </Style>
+
+    <Style x:Key="Note" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="2,-4,0,10" />
+    </Style>
+
+    <Style x:Key="CardBox" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Card}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
+    </Style>
+
+    <Style TargetType="s:SettingRow">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="s:SettingRow">
+                    <Grid>
+                        <Rectangle x:Name="Line" Height="1" Fill="{DynamicResource Line}" Margin="14,0" VerticalAlignment="Top" />
+                        <DockPanel Margin="14,10" MinHeight="32" LastChildFill="True">
+                            <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="HintText" Text="{TemplateBinding Hint}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource BarTextDim}" Margin="0,1,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFirst" Value="True"><Setter TargetName="Line" Property="Visibility" Value="Collapsed" /></Trigger>
+                        <Trigger Property="Hint" Value=""><Setter TargetName="HintText" Property="Visibility" Value="Collapsed" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A thin rounded slider, filled up to its knob, with the value beside it. -->
+    <Style x:Key="SliderPart" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Grid Background="Transparent">
+                        <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="s:SettingSlider">
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="s:SettingSlider">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Track x:Name="PART_Track" Height="24" Width="170">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderPart}" Background="{DynamicResource Track}" Command="Slider.IncreaseLarge" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Width="18" Height="24" Background="Transparent">
+                                                <Ellipse Width="18" Height="18" Fill="White" Stroke="#30000000" />
+                                                <Ellipse x:Name="Dot" Width="9" Height="9" Fill="{DynamicResource Accent}" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Dot" Property="Width" Value="11" />
+                                                    <Setter TargetName="Dot" Property="Height" Value="11" />
+                                                </Trigger>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter TargetName="Dot" Property="Width" Value="7" />
+                                                    <Setter TargetName="Dot" Property="Height" Value="7" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                        <TextBlock Text="{TemplateBinding ValueText}" Width="42" TextAlignment="Right" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource BarTextDim}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One of a few choices side by side; Segments is the strip they sit in. -->
+    <Style x:Key="Segments" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource SegmentTrack}" />
+        <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Segment" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Margin="2" Background="Transparent">
+                        <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource SmallRadius}" Opacity="0" />
+                        <Border x:Name="Chosen" Background="{DynamicResource SegmentChosen}" BorderBrush="{DynamicResource CardEdge}" BorderThickness="1"
+                                CornerRadius="{StaticResource SmallRadius}" Visibility="Hidden" />
+                        <ContentPresenter HorizontalAlignment="Center" Margin="13,5" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chosen" Property="Visibility" Value="Visible" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A page in the side list. The marker beside the open one is the bar's own. -->
+    <Style x:Key="PageButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent" Height="38">
+                        <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource TileRadius}" Opacity="0" />
+                        <Border x:Name="Chosen" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource TileRadius}" Visibility="Hidden" />
+                        <Border x:Name="Marker" Width="3" Height="6" CornerRadius="1.5" Background="{DynamicResource Accent}"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="13,0">
+                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="16" Width="30" VerticalAlignment="Center" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chosen" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Marker" Property="Opacity" Value="1" />
+                            <Setter TargetName="Marker" Property="Height" Value="18" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A switch, like Windows 11's; the knob slides. -->
+    <Style x:Key="Toggle" TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Width="40" Height="20" Background="Transparent">
+                        <Border x:Name="Off" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SwitchEdge}" Background="{DynamicResource Field}" />
+                        <Border x:Name="On" CornerRadius="10" Background="{DynamicResource Accent}" Opacity="0" />
+                        <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource BarTextDim}" HorizontalAlignment="Left" Margin="4,0">
+                            <Ellipse.RenderTransform><TranslateTransform x:Name="Slide" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Width" Value="13" />
+                            <Setter TargetName="Knob" Property="Height" Value="13" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction><CubicEase /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction><CubicEase /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PushButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource SmallRadius}" />
+                        <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource SmallRadius}" Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The one button to press next. -->
+    <Style x:Key="MainButton" TargetType="Button" BasedOn="{StaticResource PushButton}">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="Entry" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource BarText}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="{StaticResource SmallRadius}" Padding="6,5">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A colour to pick: a dot, with a ring round the one in use. -->
+    <Style x:Key="Swatch" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Width="28" Height="28" Background="Transparent">
+                        <Ellipse x:Name="Ring" Width="26" Height="26" Stroke="{DynamicResource Accent}" StrokeThickness="2" Visibility="Hidden" />
+                        <Ellipse x:Name="Dot" Width="18" Height="18" Fill="{TemplateBinding Background}" Stroke="{DynamicResource FieldEdge}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Dot" Property="Width" Value="20" />
+                            <Setter TargetName="Dot" Property="Height" Value="20" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A look: its picture and name, ringed when it's the one in use. -->
+    <Style x:Key="LookCard" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Margin" Value="5" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Background="Transparent">
+                        <Grid>
+                            <Border Margin="3" CornerRadius="7"><ContentPresenter /></Border>
+                            <Border x:Name="Hover" BorderBrush="{DynamicResource IdlePill}" BorderThickness="2" CornerRadius="10" Opacity="0" />
+                            <Border x:Name="Ring" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" Visibility="Hidden" />
+                        </Grid>
+                        <TextBlock x:Name="Label" Text="{Binding Tag.Name, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" Margin="0,4,0,2"
+                                   Foreground="{DynamicResource BarTextDim}" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource BarText}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

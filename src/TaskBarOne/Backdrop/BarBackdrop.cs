@@ -10,20 +10,17 @@ public sealed record BarBackdrop(Brush Fill, bool BlursBehind)
 
     public static BarBackdrop From(AppSettings s)
     {
-        var Base = ParseTint(s.TintColor);
+        var Base = ParseTint(s.CurrentTint);
         byte alpha = (byte)Math.Round(Math.Clamp(s.CurrentStyleOpacity, 0, 1) * 255);
-        return s.BarStyle switch
-        {
-            // A lighter top fading into the base: a soft sheen, like light on glass.
-            BarStyleOption.Glass => new BarBackdrop(Frozen(new LinearGradientBrush(
-                [
-                    new GradientStop(WithAlpha(Mix(Base, Colors.White, 0.12), alpha), 0),
-                    new GradientStop(WithAlpha(Base, alpha), 0.55),
-                    new GradientStop(WithAlpha(Base, alpha), 1),
-                ], 90)), BlursBehind: false),
-            BarStyleOption.Frosted => new BarBackdrop(Frozen(new SolidColorBrush(WithAlpha(Base, alpha))), BlursBehind: true),
-            _ => new BarBackdrop(Frozen(new SolidColorBrush(WithAlpha(Base, alpha))), BlursBehind: false),
-        };
+        if (System.Windows.SystemParameters.HighContrast) return new BarBackdrop(System.Windows.SystemColors.WindowBrush, BlursBehind: false);
+        // Every style is a touch lighter at the top, as if lit from above; glass, being the shiniest, the most.
+        double sheen = s.BarStyle == BarStyleOption.Glass ? 0.12 : 0.055;
+        return new BarBackdrop(Frozen(new LinearGradientBrush(
+            [
+                new GradientStop(WithAlpha(Mix(Base, Colors.White, sheen), alpha), 0),
+                new GradientStop(WithAlpha(Base, alpha), 0.6),
+                new GradientStop(WithAlpha(Base, alpha), 1),
+            ], 90)), BlursBehind: s.BarStyle == BarStyleOption.Frosted);
     }
 
     /// <summary>The user's taskbar colour, "#RRGGBB"; anything unreadable falls back to the default graphite.</summary>

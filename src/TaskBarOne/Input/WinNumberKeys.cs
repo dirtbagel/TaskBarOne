@@ -128,6 +128,14 @@ internal sealed class WinNumberKeys : IDisposable
         }
     }
 
+    /// <summary>Presses Win+X, which opens Windows' own menu of system tools.</summary>
+    public static void PressWinX()
+    {
+        static INPUT Key(ushort vk, uint flags = 0) => new() { type = INPUT_KEYBOARD, ki = new KEYBDINPUT { wVk = vk, dwFlags = flags } };
+        var keys = new[] { Key(VK_LWIN), Key(VK_X), Key(VK_X, KEYEVENTF_KEYUP), Key(VK_LWIN, KEYEVENTF_KEYUP) };
+        SendInput((uint)keys.Length, keys, Marshal.SizeOf<INPUT>());
+    }
+
     private static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     [DllImport("user32.dll")]
@@ -173,6 +181,7 @@ internal sealed class WinNumberKeys : IDisposable
     private const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;
     private const int VK_0 = 0x30, VK_1 = 0x31, VK_9 = 0x39;
     private const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
+    private const ushort VK_X = 0x58;
     private const ushort VK_DUMMY = 0xE8; // unassigned
     private const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x2;
 

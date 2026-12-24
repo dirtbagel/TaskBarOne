@@ -12,9 +12,9 @@ internal static class WindowChrome
 
         int round = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        int border = 0x003E3A3A; // COLORREF (0x00BBGGRR)
+        int border = Theme.ThemeResources.IsLight ? 0x00D2CECE : 0x003E3A3A; // COLORREF (0x00BBGGRR)
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
-        int dark = 1;
+        int dark = Theme.ThemeResources.IsLight ? 0 : 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
     }
 

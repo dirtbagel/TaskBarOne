@@ -33,6 +33,7 @@ public partial class TaskbarWindow
         }
         UpdateChevron();
         InitChevron();
+        InitVolumeFlyout();
     }
 
     // Secondary bars carry the clock and show-desktop, like Windows 11; the tray lives on the main bar.
@@ -191,6 +192,7 @@ public partial class TaskbarWindow
     private void Status_Wheel(object sender, MouseWheelEventArgs e)
     {
         _status.Volume.Adjust(e.Delta > 0 ? 2 : -2);
+        ShowVolume();
         e.Handled = true;
     }
 
@@ -198,7 +200,55 @@ public partial class TaskbarWindow
     {
         if (e.ChangedButton != MouseButton.Middle) return;
         _status.Volume.ToggleMute();
+        ShowVolume();
         e.Handled = true;
+    }
+
+    // ---- The volume, shown for a moment while it's being changed here ----
+
+    private readonly DispatcherTimer _volumeFlyoutTime = new() { Interval = TimeSpan.FromSeconds(1.4) };
+
+    private void InitVolumeFlyout()
+    {
+        VolumeFlyout.Placement = IsTop ? System.Windows.Controls.Primitives.PlacementMode.Bottom : System.Windows.Controls.Primitives.PlacementMode.Top;
+        // Centred over the speaker; the pop-up is placed by its left edge.
+        VolumeFlyout.Opened += (_, _) =>
+        {
+            if (VolumeFlyout.Child is FrameworkElement body)
+                VolumeFlyout.HorizontalOffset = (StatusButton.ActualWidth * _appliedScale - body.ActualWidth - body.Margin.Left - body.Margin.Right) / 2;
+        };
+        _volumeFlyoutTime.Tick += (_, _) =>
+        {
+            _volumeFlyoutTime.Stop();
+            VolumeFlyout.IsOpen = false;
+            RestartHideTimer();
+        };
+        // Windows reports the new level a moment after it's set.
+        System.ComponentModel.PropertyChangedEventHandler onVolume = (_, _) => { if (VolumeFlyout.IsOpen) FillVolume(); };
+        _status.Volume.PropertyChanged += onVolume;
+        Closed += (_, _) =>
+        {
+            _status.Volume.PropertyChanged -= onVolume;
+            _volumeFlyoutTime.Stop();
+        };
+    }
+
+    private void ShowVolume()
+    {
+        if (!_status.Volume.HasDevice) return;
+        FillVolume();
+        VolumeFlyout.IsOpen = true;
+        _volumeFlyoutTime.Stop();
+        _volumeFlyoutTime.Start();
+    }
+
+    private void FillVolume()
+    {
+        var volume = _status.Volume;
+        VolumeFlyoutGlyph.Text = volume.Glyph;
+        VolumeFlyoutText.Text = volume.IsMuted ? "Mute" : $"{volume.Percent}%";
+        VolumeFlyoutBar.Opacity = volume.IsMuted ? 0.35 : 1;
+        VolumeFlyoutBar.BeginAnimation(WidthProperty, new DoubleAnimation(130 * volume.Percent / 100.0, Theme.Motion.Ms(90)));
     }
 
     // ---- Show desktop ----

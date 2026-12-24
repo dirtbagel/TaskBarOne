@@ -30,6 +30,11 @@ public partial class PreviewFlyout : Window
 
     public BarItem? Item => _item;
 
+    private static readonly DependencyProperty RiseProperty = DependencyProperty.Register(
+        nameof(Rise), typeof(double), typeof(PreviewFlyout), new PropertyMetadata(0.0, (d, _) => ((PreviewFlyout)d).Reposition()));
+
+    private double Rise => (double)GetValue(RiseProperty);
+
     /// <param name="clear">Room to leave above the icon, in DIPs, so a name doesn't cover it once magnified.</param>
     public void ShowFor(BarItem item, FrameworkElement anchor, double clear)
     {
@@ -43,7 +48,13 @@ public partial class PreviewFlyout : Window
         _anchor = anchor;
         LoadCards();
 
-        if (!IsVisible) Show();
+        if (!IsVisible)
+        {
+            // Rises the last few pixels, like the other pop-ups. The window itself moves, since live previews can't be faded.
+            if (Theme.Motion.Enabled)
+                BeginAnimation(RiseProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, Theme.Motion.Ms(200)) { EasingFunction = new System.Windows.Media.Animation.QuinticEase() });
+            Show();
+        }
         Reposition();
     }
 
@@ -86,7 +97,7 @@ public partial class PreviewFlyout : Window
         }
 
         ClearThumbnails();
-        Cards.ItemsSource = windows.Select(w => new PreviewCard(w)).ToList();
+        Cards.ItemsSource = windows.Select(w => new PreviewCard(w, _item.Icon)).ToList();
     }
 
     // ---- Placement: centred above the icon, kept on the icon's monitor ----
@@ -110,8 +121,9 @@ public partial class PreviewFlyout : Window
         int gap = (int)(8 * dpi.DpiScaleY), clear = ShowsName ? (int)(_clear * dpi.DpiScaleY) : 0;
         int x = (int)((topLeft.X + bottomRight.X) / 2 - w / 2.0);
         x = Math.Clamp(x, work.Left + gap, Math.Max(work.Left + gap, work.Right - w - gap));
-        int y = (int)topLeft.Y - h - gap - clear;
-        if (y < work.Top) y = (int)bottomRight.Y + gap + clear; // bar at the top of the screen
+        int rise = (int)(Rise * dpi.DpiScaleY);
+        int y = (int)topLeft.Y - h - gap - clear + rise;
+        if (y < work.Top) y = (int)bottomRight.Y + gap + clear - rise; // bar at the top of the screen
 
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     }
@@ -196,11 +208,11 @@ public partial class PreviewFlyout : Window
     }
 
     /// <summary>One preview card.</summary>
-    public sealed class PreviewCard(ApplicationWindow window) : System.ComponentModel.INotifyPropertyChanged
+    public sealed class PreviewCard(ApplicationWindow window, ImageSource? appIcon) : System.ComponentModel.INotifyPropertyChanged
     {
         public ApplicationWindow Window { get; } = window;
         public string Title => Window.Title;
-        public ImageSource? Icon => Window.Icon;
+        public ImageSource? Icon => Window.Icon ?? appIcon; // a window seen for the first time has none yet
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public void Refresh() => PropertyChanged?.Invoke(this, new(string.Empty));
     }

@@ -28,8 +28,11 @@ public enum BarStyleOption { Solid, Glass, Frosted }
 /// <summary>The marker under an open app: a short pill that widens for the app in front, or a dot.</summary>
 public enum IndicatorOption { Pill, Dot }
 
-/// <summary>The colour of the Start logo, open-app markers and the like.</summary>
-public enum HighlightOption { Blue, WindowsAccent }
+/// <summary>What the app in front lights up in: its own icon's colour, blue, or the Windows accent.</summary>
+public enum HighlightOption { Blue, WindowsAccent, AppColour }
+
+/// <summary>Dark, light, or whichever Windows' own taskbar is set to.</summary>
+public enum ThemeOption { Dark, Light, Windows }
 
 /// <summary>How the auto-hiding dock comes and goes.</summary>
 public enum DockAnimationOption { Slide, Fade, Zoom, None }
@@ -67,12 +70,15 @@ public sealed class AppSettings : INotifyPropertyChanged
     private List<WidgetEntry> _widgets = [];
     private string _pingHost = "1.1.1.1";
     private BarStyleOption _barStyle = BarStyleOption.Solid;
-    private double _solidOpacity = 0.9, _glassOpacity = 0.55, _frostedOpacity = 0.45;
-    private string _tintColor = "#1C1C1E";
+    private double _solidOpacity = 0.96, _glassOpacity = 0.64, _frostedOpacity = 0.64;
+    private string _tintColor = "#1C1C1E", _lightTintColor = "#F3F3F5";
+    private ThemeOption _theme = ThemeOption.Dark;
+    private string _welcomedFor = "";
+    private List<string> _ignoredPlayers = [];
     private List<MonitorOptions> _monitors = [];
     private double _barSize = 1, _dockMargin = 8, _dockRoundness = 14, _hideDelay = 1;
     private IndicatorOption _indicator = IndicatorOption.Pill;
-    private HighlightOption _highlight = HighlightOption.Blue;
+    private HighlightOption _highlight = HighlightOption.AppColour;
     private bool _magnify;
     private double _magnifyAmount = 1.6;
     private bool _autoHide;
@@ -131,8 +137,46 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     public void SetMonitorOptions(MonitorOptions options) => Monitors = [.. _monitors.Where(m => m.Id != options.Id), options];
 
-    /// <summary>The taskbar's colour, "#RRGGBB".</summary>
+    /// <summary>The taskbar's colour, "#RRGGBB", while it's dark and while it's light.</summary>
     public string TintColor { get => _tintColor; set => Set(ref _tintColor, value); }
+    public string LightTintColor { get => _lightTintColor; set => Set(ref _lightTintColor, value); }
+    public ThemeOption Theme { get => _theme; set => Set(ref _theme, value); }
+
+    /// <summary>Whether the light colour is the one in use.</summary>
+    [JsonIgnore]
+    public bool UsesLight => Theme == ThemeOption.Light || Theme == ThemeOption.Windows && WindowsIsLight();
+
+    /// <summary>The colour in use now.</summary>
+    [JsonIgnore]
+    public string CurrentTint
+    {
+        get => UsesLight ? LightTintColor : TintColor;
+        set
+        {
+            if (UsesLight) LightTintColor = value;
+            else TintColor = value;
+        }
+    }
+
+    // Windows has two of these; this is the one for its taskbar and Start, not for apps.
+    private static bool WindowsIsLight()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is 1;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The version whose welcome window has been seen: empty before the first.</summary>
+    public string WelcomedFor { get => _welcomedFor; set => Set(ref _welcomedFor, value); }
+
+    /// <summary>Now playing: apps it takes no notice of. Replaced as a whole, never changed in place.</summary>
+    public List<string> IgnoredPlayers { get => _ignoredPlayers; set => Set(ref _ignoredPlayers, value); }
 
     [JsonIgnore]
     public double CurrentStyleOpacity
@@ -252,11 +296,16 @@ public sealed class AppSettings : INotifyPropertyChanged
         }
     }
 
+    /// <summary>There were no settings yet: a new installation.</summary>
+    [JsonIgnore]
+    public bool IsFirstRun { get; private set; }
+
     // Deserializing goes through the setters; this keeps them from saving the file back mid-read.
     private static bool _loading;
 
     internal static AppSettings LoadFrom(string path)
     {
+        bool isNew = !File.Exists(path);
         AppSettings? loaded;
         bool cleanUp;
         _loading = true;
@@ -271,6 +320,13 @@ public sealed class AppSettings : INotifyPropertyChanged
         loaded ??= new AppSettings();
         loaded._path = path;
         cleanUp |= loaded.ClampToRanges();
+        loaded.IsFirstRun = isNew;
+        // Settings from before 1.0 name the old blue highlight because it was the default. Now each app lights up in its own.
+        if (!isNew && loaded._welcomedFor.Length == 0 && loaded._highlight == HighlightOption.Blue)
+        {
+            loaded._highlight = HighlightOption.AppColour;
+            cleanUp = true;
+        }
         if (cleanUp) loaded.Save();
         return loaded;
     }

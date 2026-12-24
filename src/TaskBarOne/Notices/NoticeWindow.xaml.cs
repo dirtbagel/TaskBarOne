@@ -41,6 +41,7 @@ public partial class NoticeWindow : Window
         Loaded += (_, _) =>
         {
             Place();
+            SlideIn();
             _balloon.SetVisibility(BalloonVisibility.Visible);
             _time.Start();
         };
@@ -85,6 +86,18 @@ public partial class NoticeWindow : Window
         if (!_answered) _time.Start();
     }
 
+    // Comes in from the side. The window itself moves: one that Windows gives round corners can't fade.
+    private static readonly DependencyProperty SlideProperty = DependencyProperty.Register(
+        nameof(Slide), typeof(double), typeof(NoticeWindow), new PropertyMetadata(0.0, (d, _) => ((NoticeWindow)d).Place()));
+
+    private double Slide => (double)GetValue(SlideProperty);
+
+    private void SlideIn()
+    {
+        if (Theme.Motion.Enabled)
+            BeginAnimation(SlideProperty, new System.Windows.Media.Animation.DoubleAnimation(48, 0, Theme.Motion.Ms(320)) { EasingFunction = new System.Windows.Media.Animation.QuinticEase() });
+    }
+
     /// <summary>The right-hand corner of the main bar's screen, clear of the bar.</summary>
     private void Place()
     {
@@ -99,7 +112,7 @@ public partial class NoticeWindow : Window
         int gap = (int)(12 * dpi.DpiScaleX);
         int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
         int y = _barOnTop ? Math.Max(work.Top, b.Bottom) + gap : Math.Min(work.Bottom, b.Top) - h - gap;
-        SetWindowPos(hwnd, new IntPtr(-1), work.Right - w - gap, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(hwnd, new IntPtr(-1), work.Right - w - gap + (int)(Slide * dpi.DpiScaleX), y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
