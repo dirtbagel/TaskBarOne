@@ -346,15 +346,20 @@
             </StackPanel>
             </theme:Surface>
 
+            <!-- The Grid in each pop-up stays still while the surface in it rises: Windows places a pop-up by where its first
+                 element is, so one that moved itself ended up lower than it should. -->
             <!-- Widget details, while a widget is hovered. -->
             <Popup x:Name="WidgetFlyout" Placement="Top" StaysOpen="True" AllowsTransparency="True"
                    VerticalOffset="-4">
+                <Grid>
                 <theme:Surface x:Name="WidgetFlyoutBody" Style="{StaticResource Flyout}" Padding="12" TextElement.FontSize="12.5" />
+                </Grid>
             </Popup>
 
             <!-- A folder stack's files, fanned out over its icon. -->
             <Popup x:Name="StackFlyout" StaysOpen="False" AllowsTransparency="True"
                    Closed="StackFlyout_Closed">
+                <Grid>
                 <theme:Surface Style="{StaticResource Flyout}">
                     <DockPanel Width="460">
                         <DockPanel DockPanel.Dock="Top" Margin="6,2,2,6">
@@ -371,10 +376,12 @@
                         </ScrollViewer>
                     </DockPanel>
                 </theme:Surface>
+                </Grid>
             </Popup>
 
             <!-- Apps the bar has no room for, by name. -->
             <Popup x:Name="OverflowFlyout" StaysOpen="False" AllowsTransparency="True" Closed="OverflowFlyout_Closed">
+                <Grid>
                 <theme:Surface Style="{StaticResource Flyout}" Padding="5">
                     <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl x:Name="OverflowList" Focusable="False">
@@ -394,10 +401,12 @@
                     </ItemsControl>
                     </ScrollViewer>
                 </theme:Surface>
+                </Grid>
             </Popup>
 
             <!-- The volume, for a moment after scrolling over the speaker. -->
             <Popup x:Name="VolumeFlyout" PlacementTarget="{Binding ElementName=StatusButton}" Placement="Top" AllowsTransparency="True">
+                <Grid>
                 <theme:Surface Style="{StaticResource Flyout}" Padding="14,10">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="VolumeFlyoutGlyph" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Width="20" />
@@ -407,12 +416,14 @@
                         <TextBlock x:Name="VolumeFlyoutText" FontSize="12.5" Width="34" TextAlignment="Right" VerticalAlignment="Center" />
                     </StackPanel>
                 </theme:Surface>
+                </Grid>
             </Popup>
 
             <!-- Hidden icons flyout. -->
             <Popup x:Name="TrayFlyout" PlacementTarget="{Binding ElementName=ChevronButton}" Placement="Top"
                    StaysOpen="False" AllowsTransparency="True" VerticalOffset="-4"
                    HorizontalOffset="-90" Opened="TrayFlyout_Opened" Closed="TrayFlyout_Closed">
+                <Grid>
                 <theme:Surface Style="{StaticResource Flyout}" Padding="6">
                     <ItemsControl x:Name="HiddenTrayList" Focusable="False" ItemTemplate="{StaticResource TrayFlyoutIconTemplate}">
                         <ItemsControl.ItemsPanel>
@@ -422,6 +433,7 @@
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </theme:Surface>
+                </Grid>
             </Popup>
         </Grid>
 

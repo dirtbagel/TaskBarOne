@@ -115,18 +115,6 @@ Start-Process $exe '--test'; Start-Sleep 4
 foreach ($page in 'Look', 'Taskbar', 'Auto-hide', 'Widgets', 'Displays', 'General') { On $page; Click; Start-Sleep 1; Shot "settings-$($page.ToLower())" }
 Stop-Bar 'bar in use'
 
-# 3. Memory next to the last version, with the same settings.
-git fetch -q --depth 1 origin main; git worktree add -q ../old FETCH_HEAD
-dotnet build ../old/src/TaskBarOne -c Release --nologo -v quiet | Out-Null
-$old = Get-ChildItem ../old/src/TaskBarOne/bin/Release -Recurse -Filter TaskBarOne.exe | Select-Object -First 1 -ExpandProperty FullName
-foreach ($which in $old, $exe) {
-    '{ "WelcomedFor": "1.0.0" }' | Set-Content (Join-Path $data 'settings.json')
-    $app = Start-Process $which '--test' -PassThru; Start-Sleep 20
-    $cpu = (Get-Process -Id $app.Id).CPU; Start-Sleep 20; $now = Get-Process -Id $app.Id
-    "note: $(if ($which -eq $old) { 'old' } else { 'new' }): private $([int]($now.PrivateMemorySize64 / 1MB)) MB, working set $([int]($now.WorkingSet64 / 1MB)) MB, $([Math]::Round(($now.CPU - $cpu) * 1000)) ms of CPU in 20 s"
-    Stop-Process -Id $app.Id -Force; Start-Sleep 3
-}
-
 # 4. More apps than fit, large icons and dots; then growing icons at the top.
 Wallpaper ([Drawing.Color]::FromArgb(43, 74, 127)) ([Drawing.Color]::FromArgb(138, 90, 134))
 $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
@@ -138,6 +126,7 @@ Stop-Bar 'overflow'
 Pins $usual
 Start-Bar @{ Layout = 'Dock'; Position = 'Top'; Magnify = $true; BarSize = 1.2 }
 On 'Edge'; Start-Sleep 1; Shot 'magnify-top'
+Point 500 400; [Native]::SetCursorPos(0,0) | Out-Null
 Stop-Bar 'magnify'
 
 # 5. After a crash the bar should come back by itself.
