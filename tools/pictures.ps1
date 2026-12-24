@@ -81,6 +81,15 @@ foreach ($name in $cases.Keys) {
     "$name running: $(-not $app.HasExited), working set $([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB)) MB" | Tee-Object "$out/log.txt" -Append
     Stop-Process -Id $app.Id -Force; Start-Sleep 3
 }
+# The same two docks as released in 0.2.0, to compare.
+git fetch -q --depth 1 origin main; git worktree add -q ../old FETCH_HEAD
+dotnet build ../old/src/TaskBarOne -c Release --nologo -v quiet | Out-Null
+$old = Get-ChildItem ../old/src/TaskBarOne/bin/Release -Recurse -Filter TaskBarOne.exe | Select-Object -First 1 -ExpandProperty FullName
+foreach ($name in 'frosted-dock-14', 'frosted-dock-24', 'frosted-dock-4') {
+    $cases[$name] | ConvertTo-Json | Set-Content (Join-Path $data 'settings.json')
+    $app = Start-Process $old '--test' -PassThru; Start-Sleep 7; Shot "old-$name"
+    Stop-Process -Id $app.Id -Force; Start-Sleep 3
+}
 Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Tee-Object "$out/log.txt" -Append
 Remove-Item $paper
 
