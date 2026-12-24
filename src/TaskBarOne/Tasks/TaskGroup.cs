@@ -52,9 +52,10 @@ public sealed class TaskGroup : INotifyPropertyChanged
             var first = Windows.FirstOrDefault();
             if (first is null) return "";
 
-            // Packaged apps' files are often described only as "Notepad.exe"; Windows knows the real name.
-            if (WindowIdentity.IsPackaged(first) && WindowIdentity.Aumid(first) is { Length: > 0 } aumid)
-                return _packagedName ??= Shell.ShellInterop.GetDisplayName(Shell.ShellInterop.AppsFolderPath(aumid)) ?? first.Title;
+            // Packaged apps' files are often described only as "Notepad.exe", and a web app's as its browser; Windows
+            // knows the real name.
+            if (WindowIdentity.IsLaunchedById(first))
+                return _packagedName ??= Shell.ShellInterop.GetDisplayName(Shell.ShellInterop.AppsFolderPath(WindowIdentity.Aumid(first))) ?? first.Title;
 
             return !string.IsNullOrWhiteSpace(first.WinFileDescription) ? first.WinFileDescription : first.Title;
         }
@@ -101,9 +102,8 @@ public sealed class TaskGroup : INotifyPropertyChanged
         var first = Windows.FirstOrDefault();
         if (first is null) return;
 
-        string aumid = WindowIdentity.Aumid(first);
-        if (WindowIdentity.IsPackaged(first) && aumid.Length > 0)
-            ShellHelper.StartProcess(Shell.ShellInterop.AppsFolderPath(aumid), "", "open", "");
+        if (WindowIdentity.IsLaunchedById(first))
+            ShellHelper.StartProcess(Shell.ShellInterop.AppsFolderPath(WindowIdentity.Aumid(first)), "", "open", "");
         else if (!string.IsNullOrEmpty(first.WinFileName))
             ShellHelper.StartProcess(first.WinFileName, "", "open", "");
     }

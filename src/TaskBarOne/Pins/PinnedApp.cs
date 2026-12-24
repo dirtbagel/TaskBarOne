@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using System.Windows.Media;
 using ManagedShell.Common.Helpers;
 using ManagedShell.WindowsTasks;
@@ -19,7 +18,7 @@ public enum PinKind
     Program,
 }
 
-public sealed partial class PinnedApp
+public sealed class PinnedApp
 {
     /// <summary>Stable identity: "lnk:&lt;file name&gt;", "app:&lt;aumid&gt;" or "exe:&lt;path&gt;".</summary>
     public string Id { get; set; } = "";
@@ -32,24 +31,18 @@ public sealed partial class PinnedApp
     public string Target { get; set; } = "";
     public string Arguments { get; set; } = "";
 
-    /// <summary>
-    /// Device pixels icons are drawn at (icon size × scaling on the most-scaled bar). Asking the shell
-    /// for exactly this lets apps supply their own small artwork instead of a shrunken large icon.
-    /// </summary>
-    public static int IconPixels { get; set; } = 32;
-
     private ImageSource? _icon;
-    private int _iconPixels;
+    private int[]? _iconSizes;
 
     [JsonIgnore]
     public ImageSource? Icon
     {
         get
         {
-            if (_iconPixels != IconPixels)
+            if (_iconSizes != IconSizes.Current)
             {
-                _iconPixels = IconPixels;
-                _icon = ShellInterop.GetIcon(ParsingName, IconPixels);
+                _iconSizes = IconSizes.Current;
+                _icon = IconSizes.Load(ParsingName);
             }
             return _icon;
         }
@@ -73,11 +66,13 @@ public sealed partial class PinnedApp
         };
     }
 
-    public static PinnedApp FromAumid(string aumid) => new()
+    public static PinnedApp FromAumid(string aumid) => FromAumid(aumid, aumid.Split('!').Last());
+
+    private static PinnedApp FromAumid(string aumid, string fallbackName) => new()
     {
         Id = "app:" + aumid.ToLowerInvariant(),
         Kind = PinKind.App,
-        Name = ShellInterop.GetDisplayName(ShellInterop.AppsFolderPath(aumid)) ?? aumid.Split('!').Last(),
+        Name = ShellInterop.GetDisplayName(ShellInterop.AppsFolderPath(aumid)) ?? fallbackName,
         Aumid = aumid,
     };
 
@@ -85,8 +80,8 @@ public sealed partial class PinnedApp
     public static PinnedApp FromWindow(ApplicationWindow window, string name)
     {
         string aumid = WindowIdentity.Aumid(window);
-        if (WindowIdentity.IsPackaged(window) && aumid.Length > 0)
-            return FromAumid(aumid);
+        if (WindowIdentity.IsLaunchedById(window))
+            return FromAumid(aumid, name);
 
         var pin = new PinnedApp
         {
@@ -147,34 +142,14 @@ public sealed partial class PinnedApp
     }
 
     /// <summary>Whether an open window belongs to this pinned app.</summary>
-    public bool Matches(ApplicationWindow window)
-    {
-        string aumid = WindowIdentity.Aumid(window);
-        string path = window.WinFileName ?? "";
+    public bool Matches(ApplicationWindow window) =>
+        AppMatch.Owns(Facts, WindowIdentity.Aumid(window), window.WinFileName ?? "");
 
-        if (Aumid.Length > 0 && Same(Aumid, aumid)) return true;
-        if (path.Length == 0) return false;
-        if (Target.Length > 0 && Same(Target, path)) return true;
+    /// <summary>Whether another pin opens the same app, though it was made differently.</summary>
+    public bool IsSameAppAs(PinnedApp other) => AppMatch.SameApp(Facts, other.Facts);
 
-        // Launcher-style shortcuts, e.g. Discord: "Update.exe --processStart Discord.exe"
-        // while the window belongs to ...\Discord\app-1.0.x\Discord.exe.
-        if (Target.Length > 0 && ProcessStartArg().Match(Arguments) is { Success: true } m)
-        {
-            string dir = System.IO.Path.GetDirectoryName(Target) ?? "";
-            if (Same(System.IO.Path.GetFileName(path), m.Groups[1].Value)
-                && path.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-
-        // Windows' File Explorer pin has no file target, only this ID.
-        if (Same(Aumid, "Microsoft.Windows.Explorer") && Same(System.IO.Path.GetFileName(path), "explorer.exe"))
-            return true;
-
-        return false;
-    }
+    [JsonIgnore]
+    private AppFacts Facts => new(Aumid, Target, Arguments);
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    [GeneratedRegex("""--processStart\s+"?([^"\s]+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex ProcessStartArg();
 }

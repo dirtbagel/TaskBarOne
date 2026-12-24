@@ -1,0 +1,27 @@
+name: Pictures
+
+# Temporary, for this branch only: runs the bar on GitHub's Windows machine and photographs it. Removed before merging.
+on:
+  push:
+    branches: [claude/project-thread-hdp7xw]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
+      - shell: pwsh
+        run: ./tools/pictures.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: pictures

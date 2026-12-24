@@ -11,6 +11,7 @@ public partial class TaskbarWindow
     private bool _wantsBlur;
     private readonly BlurHost?[] _blurHosts = new BlurHost?[2]; // one per pill
     private (int, int, int, int)[] _blurRects = [];
+    private double[] _blurRadii = [];
     private byte _blurAlpha;
 
     private void InitBackdrop()
@@ -104,7 +105,7 @@ public partial class TaskbarWindow
         if (_blurOn && UsesBlurHosts) ClipBlur();
     }
 
-    // Windows rounds the blur windows' corners by a fixed 8 px (scaled by DPI).
+    // The corners of a blur window that can't follow the pill's own: Windows rounds it by a fixed 8 px (scaled by DPI).
     private const double BlurHostRadius = 8;
 
     private void ClipBlur()
@@ -112,31 +113,34 @@ public partial class TaskbarWindow
         var dpi = VisualTreeHelper.GetDpi(this);
         var pills = Sliders;
         var rects = new (int, int, int, int)[pills.Length];
+        var radii = new double[pills.Length];
         for (int i = 0; i < pills.Length; i++)
         {
             var pill = pills[i];
             if (!pill.IsVisible || pill.ActualHeight == 0) continue;
             var b = pill.TransformToAncestor(this).TransformBounds(new Rect(pill.RenderSize));
 
-            // Inset the blur just enough that its corners stay inside the pill's: a rounder pill needs more. Windows
-            // fixes the blur's corner size, so a very round pill keeps a thin band (stacked blur windows would follow
-            // the curve, but their overlaps show as lighter stripes). The radius drawn is capped at half the height.
+            // A blur that can't follow the pill's corners is inset just enough to keep its own inside them, which leaves a
+            // thin band without blur: wider for a rounder pill. The radius drawn is capped at half the height.
             double pillRadius = Math.Min(DockCornerRadius * b.Height / pill.ActualHeight, b.Height / 2) * dpi.DpiScaleX;
             double hostRadius = BlurHostRadius * dpi.DpiScaleX;
-            int inset = !IsDock ? 0 : Math.Max(1, (int)Math.Ceiling((pillRadius - hostRadius) * (1 - 1 / Math.Sqrt(2))));
+            var host = _blurHosts[i] ??= new BlurHost(rounded: IsDock);
+            int inset = !IsDock || host.FitsAnyCorner ? 0 : Math.Max(1, (int)Math.Ceiling((pillRadius - hostRadius) * (1 - 1 / Math.Sqrt(2))));
 
+            radii[i] = pillRadius;
             rects[i] = ((int)Math.Round(b.Left * dpi.DpiScaleX) + inset, (int)Math.Round(b.Top * dpi.DpiScaleY) + inset,
                         (int)Math.Round(b.Right * dpi.DpiScaleX) - inset, (int)Math.Round(b.Bottom * dpi.DpiScaleY) - inset);
         }
 
         byte alpha = (byte)Math.Round(Math.Clamp(LayoutGrid.Opacity, 0, 1) * 255);
-        if (rects.SequenceEqual(_blurRects) && alpha == _blurAlpha) return;
+        if (rects.SequenceEqual(_blurRects) && radii.SequenceEqual(_blurRadii) && alpha == _blurAlpha) return;
         _blurRects = rects;
+        _blurRadii = radii;
         _blurAlpha = alpha;
         for (int i = 0; i < rects.Length; i++)
         {
             if (rects[i] == default) _blurHosts[i]?.Hide();
-            else (_blurHosts[i] ??= new BlurHost(rounded: IsDock)).Show(Handle, rects[i], alpha);
+            else _blurHosts[i]!.Show(Handle, rects[i], radii[i], alpha);
         }
     }
 }

@@ -43,7 +43,7 @@ public sealed class CrispIcon : FrameworkElement
         if (Source is not { } source || ActualWidth <= 0 || ActualHeight <= 0) return;
 
         double deviceScale = VisualTreeHelper.GetDpi(this).DpiScaleX * GetContentScale(this);
-        int px = Math.Max(1, (int)Math.Round(Math.Min(ActualWidth, ActualHeight) * deviceScale));
+        int px = PixelGrid.Icon(Math.Min(ActualWidth, ActualHeight), deviceScale);
         double size = px / deviceScale;
         var rect = new Rect((ActualWidth - size) / 2, (ActualHeight - size) / 2, size, size);
 
@@ -52,6 +52,10 @@ public sealed class CrispIcon : FrameworkElement
 
     // Resampled copies, per source and size. Icons change rarely, and the table lets a dropped icon's copies go.
     private static readonly ConditionalWeakTable<BitmapSource, Dictionary<int, BitmapSource>> Cache = new();
+
+    /// <summary>Hands over the app's own artwork for one size of an icon, so that size isn't resampled from it.</summary>
+    public static void Supply(BitmapSource icon, int px, BitmapSource exact) =>
+        Cache.GetOrCreateValue(icon)[px] = Resampled(exact, px);
 
     private static BitmapSource Resampled(BitmapSource bitmap, int px)
     {

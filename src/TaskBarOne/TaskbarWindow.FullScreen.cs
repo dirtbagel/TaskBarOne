@@ -15,17 +15,28 @@ public partial class TaskbarWindow
 {
     private static readonly TimeSpan StartOpenGrace = TimeSpan.FromMilliseconds(800);
     private readonly DispatcherTimer _startWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private FullScreenApp? _behindApp; // the fullscreen app the bar stepped behind, if any
+    private FullScreenApp? _behindApp;
     private bool _upForStart;
 
+    /// <summary>The fullscreen app the bar stepped behind, if any. Widgets rest meanwhile.</summary>
+    private FullScreenApp? BehindApp
+    {
+        get => _behindApp;
+        set
+        {
+            _behindApp = value;
+            UpdateWidgetsRunning();
+        }
+    }
+
     /// <summary>A game or full-screen video is in front on this bar's monitor.</summary>
-    public bool IsBehindFullScreenApp => _behindApp is not null;
+    public bool IsBehindFullScreenApp => BehindApp is not null;
     private DateTime _startPressedAt;
 
     /// <summary>Called when the Win key is tapped on its own.</summary>
     public void OnStartKey()
     {
-        if (_behindApp is null && !AutoHides) return;
+        if (BehindApp is null && !AutoHides) return;
 
         _startPressedAt = DateTime.Now;
         if (!_upForStart)
@@ -35,8 +46,9 @@ public partial class TaskbarWindow
             _startWatch.Tick += OnStartWatch;
             _startWatch.Start();
         }
-        if (_behindApp is not null) SetOnTop(true);
+        if (BehindApp is not null) SetOnTop(true);
         ShowBar();
+        UpdateWidgetsRunning();
     }
 
     // Polls only while the bar is up for Start: done once Start (or Search) has closed.
@@ -46,7 +58,8 @@ public partial class TaskbarWindow
 
         _startWatch.Stop();
         _upForStart = false;
-        if (_behindApp is { } app && GetForegroundWindow() == app.hWnd) SetOnTop(false);
+        UpdateWidgetsRunning();
+        if (BehindApp is { } app && GetForegroundWindow() == app.hWnd) SetOnTop(false);
         RestartHideTimer();
     }
 
@@ -120,17 +133,17 @@ public partial class TaskbarWindow
         if (Handle == IntPtr.Zero || _upForStart) return;
         var front = GetForegroundWindow();
 
-        if (_behindApp is { } app)
+        if (BehindApp is { } app)
         {
             if (!CoversMonitor(app.hWnd))
             {
                 Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(app.hWnd)} isn't fullscreen any more but no leave came; bar back on top");
-                _behindApp = _setAside = null;
+                BehindApp = _setAside = null;
             }
             else if (OtherWindowInFront(front, app.hWnd))
             {
                 Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(front)} in front of {Describe(app.hWnd)}; bar back on top");
-                _behindApp = null;
+                BehindApp = null;
                 _setAside = app;
             }
         }
@@ -140,7 +153,7 @@ public partial class TaskbarWindow
             else if (front == aside.hWnd)
             {
                 Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(front)} back in front; bar behind it");
-                _behindApp = aside;
+                BehindApp = aside;
                 _setAside = null;
                 SetOnTop(false);
                 return;
@@ -149,7 +162,7 @@ public partial class TaskbarWindow
 
         // Windows slides a window that's maximised over the whole screen (the bar reserves no space) above
         // topmost windows, while the bar keeps its topmost flag. So the flag proves nothing: re-assert always.
-        if (_behindApp is null) SetOnTop(true);
+        if (BehindApp is null) SetOnTop(true);
     }
 
     // Another app's window, on this bar's monitor, is the active one. Start, Search and our own menus don't count.

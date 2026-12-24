@@ -7,6 +7,9 @@
         Background="{StaticResource FlyoutBackground}" Foreground="{StaticResource BarText}" FontSize="12">
     <!-- No AllowsTransparency: live previews from DWM don't draw into layered windows.
          Rounded corners and the border come from DWM instead (see code-behind). -->
+    <Grid>
+    <!-- A pinned app that isn't open has no windows to show, just its name. -->
+    <TextBlock x:Name="NameText" Margin="10,6" MaxWidth="280" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
     <ItemsControl x:Name="Cards" Margin="6" Focusable="False">
         <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -40,4 +43,5 @@
             </DataTemplate>
         </ItemsControl.ItemTemplate>
     </ItemsControl>
+    </Grid>
 </Window>

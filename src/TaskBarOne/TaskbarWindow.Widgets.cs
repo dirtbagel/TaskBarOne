@@ -80,10 +80,12 @@ public partial class TaskbarWindow
             (entry.Side == WidgetSide.Apps ? AppWidgets : TrayWidgets).Children.Add(pair.Host);
         }
 
-        SetWidgetsRunning(!AutoHides || _shown);
+        UpdateWidgetsRunning();
     }
 
-    /// <summary>Widgets sample only while the bar is on screen.</summary>
+    /// <summary>Widgets work only while they can be seen: the bar is showing, and not behind a game.</summary>
+    private void UpdateWidgetsRunning() => SetWidgetsRunning((!AutoHides || _shown) && (BehindApp is null || _upForStart));
+
     private void SetWidgetsRunning(bool on)
     {
         if (!_isPrimary || on == _widgetsRunning) return;

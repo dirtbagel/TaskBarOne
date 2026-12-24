@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 namespace TaskBarOne.Backdrop;
 
 /// <summary>
-/// The frosted blur behind one dock pill (or the auto-hiding bar, square-cornered). The bar is a layered (transparent) window, and Windows blurs the
-/// whole of a window whatever its region, so blurring the bar would blur the gaps too. Instead this plain,
-/// empty window sits directly beneath the bar, sized to the pill, with Windows 11's rounded corners.
+/// The frosted blur behind one dock pill (or the auto-hiding bar, square-cornered). The bar is a layered (transparent)
+/// window, and Windows blurs the whole of a window whatever its region, so blurring the bar would blur the gaps too.
+/// Instead this plain, empty window sits directly beneath the bar, sized to the pill and cut to its corners.
 /// </summary>
 internal sealed class BlurHost : IDisposable
 {
@@ -15,13 +15,22 @@ internal sealed class BlurHost : IDisposable
     private (int Left, int Top, int Right, int Bottom) _offset; // relative to the bar window, device pixels
     private bool _shown;
     private byte _alpha = 255;
+    private readonly RoundedBlur? _cut;
 
     public BlurHost(bool rounded = true)
     {
         Register();
+        if (rounded && RoundedBlur.IsSupported)
+        {
+            // Nothing of its own to paint, so Windows needn't keep a bitmap for it.
+            _hwnd = NewWindow(WS_EX_NOREDIRECTIONBITMAP);
+            _cut = RoundedBlur.TryCreate(_hwnd);
+            if (_cut is not null) return;
+            DestroyWindow(_hwnd);
+        }
+
         // Layered only for whole-window opacity, so the blur can fade with the dock.
-        _hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED, ClassName, "", WS_POPUP,
-                               0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+        _hwnd = NewWindow(WS_EX_LAYERED);
         SetLayeredWindowAttributes(_hwnd, 0, _alpha, LWA_ALPHA);
         // Glass over the whole client area: the black background then counts as see-through, leaving only the blur.
         var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
@@ -32,10 +41,21 @@ internal sealed class BlurHost : IDisposable
         BlurBehind.Set(_hwnd, true);
     }
 
+    /// <summary>Follows corners of any size. Otherwise Windows rounds them by a fixed 8 px (scaled by DPI).</summary>
+    public bool FitsAnyCorner => _cut is not null;
+
+    private static IntPtr NewWindow(int extraStyle) =>
+        CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | extraStyle, ClassName, "", WS_POPUP,
+                       0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+
     /// <summary>Shows the blur over this rectangle (device pixels, relative to the bar window), just under the bar.</summary>
-    public void Show(IntPtr bar, (int Left, int Top, int Right, int Bottom) rect, byte alpha)
+    public void Show(IntPtr bar, (int Left, int Top, int Right, int Bottom) rect, double radius, byte alpha)
     {
-        if (alpha != _alpha)
+        if (_cut is not null)
+        {
+            _cut.Shape(rect.Right - rect.Left, rect.Bottom - rect.Top, radius, alpha / 255.0);
+        }
+        else if (alpha != _alpha)
         {
             _alpha = alpha;
             SetLayeredWindowAttributes(_hwnd, 0, alpha, LWA_ALPHA);
@@ -61,7 +81,11 @@ internal sealed class BlurHost : IDisposable
                      _offset.Right - _offset.Left, _offset.Bottom - _offset.Top, SWP_NOACTIVATE);
     }
 
-    public void Dispose() => DestroyWindow(_hwnd);
+    public void Dispose()
+    {
+        _cut?.Dispose();
+        DestroyWindow(_hwnd);
+    }
 
     private static void Register()
     {
@@ -79,7 +103,8 @@ internal sealed class BlurHost : IDisposable
     }
 
     private const int WS_POPUP = unchecked((int)0x80000000);
-    private const int WS_EX_TOOLWINDOW = 0x80, WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000, WS_EX_LAYERED = 0x80000;
+    private const int WS_EX_TOOLWINDOW = 0x80, WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000, WS_EX_LAYERED = 0x80000,
+                      WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
     private const uint LWA_ALPHA = 0x2;
     private const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4, BLACK_BRUSH = 4;
     private const uint SWP_NOACTIVATE = 0x10;

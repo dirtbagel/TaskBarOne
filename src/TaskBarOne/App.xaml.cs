@@ -34,6 +34,7 @@ public partial class App : Application
     private PinStore? _pins;
     private TaskGroups? _taskGroups;
     private StatusServices? _status;
+    private Notices.TrayNotices? _notices;
     private readonly List<TaskbarWindow> _bars = new();
     private readonly DispatcherTimer _rebuildDelay = new() { Interval = TimeSpan.FromSeconds(1) };
     // Re-fetching icons is slow, so a size being dragged waits until it settles.
@@ -99,6 +100,9 @@ public partial class App : Application
         _status = new StatusServices(
             _shell.NotificationArea is { } area ? new TrayIcons(area) : null,
             new VolumeStatus(), new NetworkStatus(), new BatteryStatus());
+
+        if (_shell.NotificationArea is { } tray)
+            _notices = new Notices.TrayNotices(tray, () => _bars.FirstOrDefault()?.Handle ?? IntPtr.Zero);
 
         BuildBars();
         _shell.ExplorerHelper.HideExplorerTaskbar = true;
@@ -200,6 +204,7 @@ public partial class App : Application
         ApplyThemeResources();
 
         var screens = AppBarScreen.FromAllScreens();
+        AppSettings.Current.AdoptMonitorIds(screens.Select(s => (s.DeviceName, MonitorMetrics.StableId(s.DeviceName))));
         if (!AppSettings.Current.ShowOnAllDisplays) screens = screens.Where(s => s.Primary).ToList();
         if (screens.Count == 0) screens = [AppBarScreen.FromPrimaryScreen()];
 
@@ -285,25 +290,22 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Icons are fetched at the size the most-scaled bar draws them, in device pixels,
+    /// Icons are fetched at exactly the sizes the bars draw them, in device pixels,
     /// so apps can supply their own small artwork and nothing is blurry.
     /// </summary>
     private void UpdateIconPixels()
     {
         if (_shell is null || _taskGroups is null) return;
 
-        double scale = _barScales.Count == 0 ? 1
-            : _barScales.Max(kv => kv.Value * MonitorMetrics.DpiScale(kv.Key.HMonitor)) * AppSettings.Current.BarSize;
-        int px = (int)Math.Ceiling(AppSettings.Current.IconMetrics.Icon * scale);
-
-        PinnedApp.IconPixels = px;
-        _shell.TasksService.TaskIconSize = px > 32 ? IconSize.ExtraLarge : IconSize.Large;
+        IconSizes.Set(_barScales.Select(kv => PixelGrid.Icon(AppSettings.Current.IconMetrics.Icon,
+            kv.Value * AppSettings.Current.BarSize * MonitorMetrics.DpiScale(kv.Key.HMonitor))));
+        _shell.TasksService.TaskIconSize = IconSizes.Current[0] > 32 ? IconSize.ExtraLarge : IconSize.Large;
         _taskGroups.RefreshIcons();
     }
 
     // Monitor layout and scaling; display-change events also fire for things that don't affect the bars.
     private static string ScreenSignature() => string.Join("|", AppBarScreen.FromAllScreens()
-        .Select(s => $"{s.DeviceName}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}"));
+        .Select(s => $"{MonitorMetrics.StableId(s.DeviceName)}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}"));
 
     /// <summary>Closes the bars and gives Windows its taskbar back.</summary>
     public void Quit()
@@ -328,6 +330,7 @@ public partial class App : Application
                 _shell.ExplorerHelper.HideExplorerTaskbar = false;
             }
 
+            _notices?.Dispose();
             CloseBars();
 
             _status?.Dispose();

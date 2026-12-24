@@ -33,7 +33,7 @@ public partial class SettingsWindow
                 Foreground = (Brush)FindResource("BarTextDim"),
             });
 
-            string id = screen.DeviceName;
+            string id = Display.MonitorMetrics.StableId(screen.DeviceName);
             var toggle = new CheckBox
             {
                 Style = (Style)FindResource("Toggle"), HorizontalAlignment = HorizontalAlignment.Right,

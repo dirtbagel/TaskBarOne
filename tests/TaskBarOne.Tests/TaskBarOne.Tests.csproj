@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\TaskBarOne\Edition.cs" Link="App\Edition.cs" />
     <Compile Include="..\..\src\TaskBarOne\Log.cs" Link="App\Log.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Pins\AppMatch.cs" Link="App\AppMatch.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Tasks\PixelGrid.cs" Link="App\PixelGrid.cs" />
     <Compile Include="..\..\src\TaskBarOne\Saving\*.cs" LinkBase="App" />
     <Compile Include="..\..\src\TaskBarOne\Settings\AppSettings.cs" Link="App\AppSettings.cs" />
     <Compile Include="..\..\src\TaskBarOne\Updates\*.cs" LinkBase="App" />

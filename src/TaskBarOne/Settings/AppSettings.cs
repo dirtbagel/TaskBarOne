@@ -38,7 +38,7 @@ public enum DockAnimationOption { Slide, Fade, Zoom, None }
 public enum AppsOnTaskbarsOption { AllTaskbars, WhereOpen }
 
 /// <summary>
-/// One monitor's choices, keyed by its device name (\\.\DISPLAY1). Auto-hide works in both layouts; sitting over
+/// One monitor's choices, keyed by a name that follows the screen (MonitorMetrics.StableId). Auto-hide works in both layouts; sitting over
 /// windows (no space kept clear, on top of maximised windows) is for the dock.
 /// </summary>
 public sealed record MonitorOptions(string Id, bool AutoHide, bool OverWindows);
@@ -112,6 +112,22 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     /// <summary>A monitor's choices; one never set follows the old all-monitors auto-hide switch.</summary>
     public MonitorOptions OptionsFor(string id) => _monitors.FirstOrDefault(m => m.Id == id) ?? new MonitorOptions(id, AutoHide, false);
+
+    /// <summary>
+    /// Choices saved by older versions go by Windows' display number. Each moves to the screen that has that number now.
+    /// Nothing is announced, since nothing a listener would see has changed.
+    /// </summary>
+    public void AdoptMonitorIds(IEnumerable<(string DeviceName, string Id)> screens)
+    {
+        bool moved = false;
+        foreach (var (deviceName, id) in screens)
+        {
+            if (deviceName == id || _monitors.FirstOrDefault(m => m.Id == deviceName) is not { } old) continue;
+            _monitors = [.. _monitors.Where(m => m.Id != deviceName && m.Id != id), old with { Id = id }];
+            moved = true;
+        }
+        if (moved) Save();
+    }
 
     public void SetMonitorOptions(MonitorOptions options) => Monitors = [.. _monitors.Where(m => m.Id != options.Id), options];
 

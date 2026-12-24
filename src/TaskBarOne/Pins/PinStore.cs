@@ -65,7 +65,8 @@ public sealed class PinStore
         bool changed = false;
         foreach (var pin in current.Where(p => !_knownWindowsPins.Contains(p.Id)))
         {
-            if (!IsPinned(pin.Id)) Pins.Add(pin);
+            // Pinned here already, from one of its windows: a second icon would only be confusing.
+            if (!IsPinned(pin.Id) && !Pins.Any(p => p.IsSameAppAs(pin))) Pins.Add(pin);
             changed = true;
         }
         foreach (var id in _knownWindowsPins.Where(id => !currentIds.Contains(id)))
@@ -87,6 +88,8 @@ public sealed class PinStore
 
         // A pin without an ID can't be matched or removed; two with the same one would show twice.
         Pins = data.Pins.Where(p => p.Id.Length > 0).DistinctBy(p => p.Id).ToList();
+        // The same app pinned here and in Windows used to be saved as two icons; the first keeps its place.
+        Pins = Pins.Where((p, i) => !Pins.Take(i).Any(p.IsSameAppAs)).ToList();
         cleaned |= Pins.Count != data.Pins.Count;
         _knownWindowsPins = new HashSet<string>(data.KnownWindowsPins, StringComparer.OrdinalIgnoreCase);
 

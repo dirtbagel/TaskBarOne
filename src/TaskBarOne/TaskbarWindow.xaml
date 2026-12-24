@@ -68,14 +68,8 @@
             <StackPanel x:Name="TaskArea" Orientation="Horizontal" Margin="4,0">
                 <Button x:Name="StartButton" Style="{StaticResource IconButton}" PreviewMouseLeftButtonDown="Start_Press" Click="Start_Click">
                     <Grid Width="{DynamicResource TaskTileWidth}">
-                        <Viewbox x:Name="StartIcon" Width="18" Height="18" RenderTransformOrigin="{StaticResource IconOrigin}">
-                            <Canvas Width="20" Height="20">
-                                <Rectangle Canvas.Left="0" Canvas.Top="0" Width="9.4" Height="9.4" RadiusX="1" RadiusY="1" Fill="{StaticResource Accent}" />
-                                <Rectangle Canvas.Left="10.6" Canvas.Top="0" Width="9.4" Height="9.4" RadiusX="1" RadiusY="1" Fill="{StaticResource Accent}" />
-                                <Rectangle Canvas.Left="0" Canvas.Top="10.6" Width="9.4" Height="9.4" RadiusX="1" RadiusY="1" Fill="{StaticResource Accent}" />
-                                <Rectangle Canvas.Left="10.6" Canvas.Top="10.6" Width="9.4" Height="9.4" RadiusX="1" RadiusY="1" Fill="{StaticResource Accent}" />
-                            </Canvas>
-                        </Viewbox>
+                        <tasks:StartMark x:Name="StartIcon" Width="18" Height="18" Fill="{StaticResource Accent}"
+                                         RenderTransformOrigin="{StaticResource IconOrigin}" />
                     </Grid>
                 </Button>
 
@@ -88,7 +82,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type tasks:BarItem}">
-                            <!-- No name tooltip: it would cover the magnified icon. Open apps show live previews. -->
+                            <!-- No tooltip: it would cover the magnified icon. Hovering shows live previews, or the name if it isn't open. -->
                             <tasks:UnclippedButton x:Name="Btn" Style="{StaticResource TaskButton}"
                                     PreviewMouseLeftButtonDown="Task_Press" PreviewMouseMove="Task_MouseMove"
                                     Click="Task_Click" MouseUp="Task_MouseUp"
@@ -130,10 +124,10 @@
                                     <Border x:Name="Pill" Width="{StaticResource IndicatorWidth}" Height="{StaticResource IndicatorHeight}"
                                             CornerRadius="{StaticResource IndicatorRadius}"
                                             VerticalAlignment="{StaticResource MarkerAlignment}" HorizontalAlignment="Center" Margin="{DynamicResource MarkerMargin}"
-                                            Background="{StaticResource IdlePill}" />
+                                            Background="{StaticResource IdlePill}" SnapsToDevicePixels="True" />
                                     <!-- Progress an app reports (downloads, copies…), shown in place of the pill. -->
                                     <Border x:Name="ProgressTrack" Height="3" CornerRadius="1.5" Margin="{DynamicResource ProgressMargin}"
-                                            VerticalAlignment="{StaticResource MarkerAlignment}" Background="#33FFFFFF" Visibility="Collapsed">
+                                            VerticalAlignment="{StaticResource MarkerAlignment}" Background="#33FFFFFF" SnapsToDevicePixels="True" Visibility="Collapsed">
                                         <Border x:Name="ProgressFill" CornerRadius="1.5" Background="#4CD964"
                                                 RenderTransformOrigin="0,0.5">
                                             <Border.RenderTransform>
