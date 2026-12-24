@@ -208,7 +208,7 @@ public partial class TaskbarWindow : AppBarWindow
     {
         if (CoversWindows && IsMaximisedApp(app.hWnd)) return;
         Log.Debug(Log.DebugFullScreen, $"[fullscreen] behind {Describe(app.hWnd)} on {Screen.DeviceName}");
-        _behindApp = app;
+        BehindApp = app;
         _setAside = null;
         base.OnFullScreenEnter(app);
     }
@@ -226,8 +226,8 @@ public partial class TaskbarWindow : AppBarWindow
 
     protected override void OnFullScreenLeave()
     {
-        if (_behindApp is { } app) Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(app.hWnd)} left, on {Screen.DeviceName}");
-        _behindApp = _setAside = null;
+        if (BehindApp is { } app) Log.Debug(Log.DebugFullScreen, $"[fullscreen] {Describe(app.hWnd)} left, on {Screen.DeviceName}");
+        BehindApp = _setAside = null;
         base.OnFullScreenLeave();
     }
 

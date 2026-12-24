@@ -60,7 +60,8 @@ Errors are logged to `%LOCALAPPDATA%\TaskBarOne\error.log` (over 1 MB, it moves 
 ## Using it
 
 - **Apps:** click to switch or minimize, Shift+click or middle-click for a new window, right-click for recent items, window list, pin/unpin and close. Drag icons to reorder.
-- **Previews:** hover an open app to see live previews of its windows.
+- **Previews:** hover an open app to see live previews of its windows, or a closed one to see its name.
+- **Notifications:** pop-ups that older apps send through their tray icon appear by the main bar, one at a time. Click one to open it. They stay away during full-screen games.
 - **Folder stacks:** right-click the bar → **Add folder stack…**, or drop a folder from File Explorer onto the apps. A stack sits after the apps; click it to fan out its newest 30 files, click one to open it or drag it out to another app. Right-click a stack to sort by name, move it, open the folder or remove it.
 - **Keyboard:** Win+1…9 (and Win+0) switch to the app at that position; add Shift for a new window.
 - **Status area:** click network/volume/battery for quick settings, scroll on it to change volume, middle-click to mute. The clock opens the calendar and notifications.

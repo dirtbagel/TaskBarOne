@@ -24,8 +24,11 @@ internal static class WindowIdentity
         });
     }
 
-    /// <summary>Store / packaged apps, which are launched by ID rather than by program path.</summary>
-    public static bool IsPackaged(ApplicationWindow window) =>
+    /// <summary>Store and packaged apps, and web apps: launched and named by ID, since their program says too little.</summary>
+    public static bool IsLaunchedById(ApplicationWindow window) =>
+        Aumid(window) is { Length: > 0 } aumid && (IsPackaged(window) || Pins.AppMatch.IsWebApp(aumid));
+
+    private static bool IsPackaged(ApplicationWindow window) =>
         window.IsUWP || (window.WinFileName?.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) ?? false);
 
     public static string GroupKey(ApplicationWindow window)

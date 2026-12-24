@@ -202,5 +202,6 @@ public partial class TaskbarWindow
     private static void SetIconScaling(FrameworkElement icon, BitmapScalingMode mode)
     {
         if (RenderOptions.GetBitmapScalingMode(icon) != mode) RenderOptions.SetBitmapScalingMode(icon, mode);
+        if (icon is Tasks.StartMark mark) mark.Moving = mode == BitmapScalingMode.HighQuality;
     }
 }

@@ -42,8 +42,8 @@ public partial class TaskbarWindow
     /// <summary>Covers windows instead of keeping space clear: auto-hide, or a dock set to sit over windows.</summary>
     private bool CoversWindows => _autoHides || _overWindows;
 
-    private static bool AutoHidesOn(AppBarScreen screen) => AppSettings.Current.OptionsFor(screen.DeviceName).AutoHide;
-    private static bool OverWindowsOn(AppBarScreen screen) => IsDock && AppSettings.Current.OptionsFor(screen.DeviceName).OverWindows;
+    private static bool AutoHidesOn(AppBarScreen screen) => AppSettings.Current.OptionsFor(MonitorMetrics.StableId(screen.DeviceName)).AutoHide;
+    private static bool OverWindowsOn(AppBarScreen screen) => IsDock && AppSettings.Current.OptionsFor(MonitorMetrics.StableId(screen.DeviceName)).OverWindows;
 
     // What moves: the two pills, or the whole bar.
     private FrameworkElement[] Sliders => IsDock ? [TaskPill, StatusPill] : [LayoutGrid];
@@ -62,10 +62,10 @@ public partial class TaskbarWindow
 
         HotEdge.Visibility = Visibility.Visible;
         // Behind a fullscreen app (a game) the edge does nothing, as with the stock taskbar.
-        HotEdge.MouseEnter += (_, _) => { if (_behindApp is null) ShowBar(); };
+        HotEdge.MouseEnter += (_, _) => { if (BehindApp is null) ShowBar(); };
         // MouseEnter doesn't come again if WPF still thinks the cursor is over the edge from before the bar hid
         // (it hid under a menu or flyout resting there), which left the bar down until the cursor-check backstop.
-        HotEdge.MouseMove += (_, _) => { if (!_shown && _behindApp is null) ShowBar(); };
+        HotEdge.MouseMove += (_, _) => { if (!_shown && BehindApp is null) ShowBar(); };
         _edgeWatch.Tick += (_, _) => CheckEdge();
         Closed += (_, _) => _edgeWatch.Stop();
         MouseLeave += (_, _) => RestartHideTimer();
@@ -112,7 +112,7 @@ public partial class TaskbarWindow
     /// <summary>Shows the bar briefly, then lets it hide as usual (Win+number, apps asking for attention).</summary>
     private void PeekBar()
     {
-        if (!AutoHides || _behindApp is not null) return;
+        if (!AutoHides || BehindApp is not null) return;
         _peekUntil = DateTime.Now + PeekTime;
         ShowBar();
     }
@@ -123,9 +123,9 @@ public partial class TaskbarWindow
         if (_shown) return;
         _shown = true;
         _edgeWatch.Stop();
-        if (_behindApp is null && Handle != IntPtr.Zero) SetOnTop(true);
+        if (BehindApp is null && Handle != IntPtr.Zero) SetOnTop(true);
         LayoutGrid.Visibility = Visibility.Visible;
-        SetWidgetsRunning(true);
+        UpdateWidgetsRunning();
         Animate(shown: true, immediate: false);
         RestartHideTimer();
     }
@@ -134,7 +134,7 @@ public partial class TaskbarWindow
     {
         _shown = false;
         _edgeWatch.Start();
-        SetWidgetsRunning(false);
+        UpdateWidgetsRunning();
         Animate(shown: false, immediate);
     }
 
@@ -148,8 +148,8 @@ public partial class TaskbarWindow
         if (_shown || Handle == IntPtr.Zero || !GetCursorPos(out var p)) return;
         // Behind a real fullscreen app (a game) the edge does nothing, as with the stock taskbar, but only
         // while that app really is still there.
-        if (_behindApp is not null) CheckZOrder();
-        if (_behindApp is not null) return;
+        if (BehindApp is not null) CheckZOrder();
+        if (BehindApp is not null) return;
         var m = MonitorRect();
         bool atEdge = p.X >= m.Left && p.X < m.Right && (IsTop ? p.Y <= m.Top + 1 : p.Y >= m.Bottom - 2);
         if (!atEdge) return;

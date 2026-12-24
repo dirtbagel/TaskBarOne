@@ -10,6 +10,37 @@
         Foreground="{StaticResource BarText}"
         FontSize="13">
     <Window.Resources>
+        <!-- A slim, dark scroll bar, for screens too small for a whole page. -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="MinWidth" Value="10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent">
+                                                <Border Background="{StaticResource IdlePill}" CornerRadius="2" Width="4" Margin="0,2" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <SolidColorBrush x:Key="Card" Color="#26FFFFFF" />
         <SolidColorBrush x:Key="SegmentTrack" Color="#1AFFFFFF" />
 
@@ -135,8 +166,11 @@
         </StackPanel>
     </Border>
 
-    <!-- Pages share one cell and the hidden ones still take up room, so the window keeps one size. -->
-    <Grid Grid.Row="1">
+    <!-- Pages share one cell and the hidden ones still take up room, so the window keeps one size. On a small screen
+         the window stops at the screen's height and the pages scroll. The scroll bar sits in the window's margin. -->
+    <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False"
+                  Margin="0,0,-16,0">
+    <Grid Margin="0,0,16,0">
     <StackPanel x:Name="AppearancePage">
         <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
         <Border Background="{StaticResource Card}" CornerRadius="8">
@@ -474,5 +508,6 @@
         </Border>
     </StackPanel>
     </Grid>
+    </ScrollViewer>
     </Grid>
 </Window>

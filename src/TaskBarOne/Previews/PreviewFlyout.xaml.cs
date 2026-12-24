@@ -9,7 +9,7 @@ using TaskBarOne.Tasks;
 namespace TaskBarOne.Previews;
 
 /// <summary>
-/// Live previews of an app's windows, shown above its icon on hover. The previews are DWM thumbnails:
+/// Live previews of an app's windows, shown above its icon on hover, or its name if it isn't open. The previews are DWM thumbnails:
 /// the compositor draws each window's live content straight into this window, so it costs almost nothing.
 /// </summary>
 public partial class PreviewFlyout : Window
@@ -18,6 +18,7 @@ public partial class PreviewFlyout : Window
     private BarItem? _item;
     private FrameworkElement? _anchor;
     private IntPtr _hwnd;
+    private double _clear;
 
     public PreviewFlyout()
     {
@@ -29,8 +30,10 @@ public partial class PreviewFlyout : Window
 
     public BarItem? Item => _item;
 
-    public void ShowFor(BarItem item, FrameworkElement anchor)
+    /// <param name="clear">Room to leave above the icon, in DIPs, so a name doesn't cover it once magnified.</param>
+    public void ShowFor(BarItem item, FrameworkElement anchor, double clear)
     {
+        _clear = clear;
         if (_item != item)
         {
             if (_item is not null) _item.PropertyChanged -= OnItemChanged;
@@ -56,7 +59,7 @@ public partial class PreviewFlyout : Window
     private void OnItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (_item is null) return;
-        if (!_item.IsRunning)
+        if (!_item.IsRunning && !ShowsName) // its last window closed; a name just stays
         {
             HideNow();
             return;
@@ -64,10 +67,15 @@ public partial class PreviewFlyout : Window
         LoadCards();
     }
 
+    private bool ShowsName => NameText.Visibility == Visibility.Visible;
+
     private void LoadCards()
     {
         if (_item is null) return;
         var windows = _item.Windows;
+        NameText.Text = _item.AppName;
+        NameText.Visibility = windows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Cards.Visibility = windows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         var current = Cards.ItemsSource as List<PreviewCard>;
 
         // Only rebuild when the set of windows changed, so hovering doesn't flicker on every title tick.
@@ -99,11 +107,11 @@ public partial class PreviewFlyout : Window
         GetMonitorInfo(MonitorFromPoint(new POINT { X = (int)topLeft.X, Y = (int)topLeft.Y }, 2), ref info);
         var work = info.rcWork;
 
-        int gap = (int)(8 * VisualTreeHelper.GetDpi(this).DpiScaleY);
+        int gap = (int)(8 * dpi.DpiScaleY), clear = ShowsName ? (int)(_clear * dpi.DpiScaleY) : 0;
         int x = (int)((topLeft.X + bottomRight.X) / 2 - w / 2.0);
         x = Math.Clamp(x, work.Left + gap, Math.Max(work.Left + gap, work.Right - w - gap));
-        int y = (int)topLeft.Y - h - gap;
-        if (y < work.Top) y = (int)bottomRight.Y + gap; // bar at the top of the screen
+        int y = (int)topLeft.Y - h - gap - clear;
+        if (y < work.Top) y = (int)bottomRight.Y + gap + clear; // bar at the top of the screen
 
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     }
@@ -184,15 +192,7 @@ public partial class PreviewFlyout : Window
     private void SetUpWindow()
     {
         _hwnd = new WindowInteropHelper(this).Handle;
-        int ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
-        SetWindowLong(_hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-
-        int round = DWMWCP_ROUND;
-        DwmSetWindowAttribute(_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        int border = 0x003E3A3A; // COLORREF (0x00BBGGRR)
-        DwmSetWindowAttribute(_hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
-        int dark = 1;
-        DwmSetWindowAttribute(_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        Shell.WindowChrome.MakeFlyout(_hwnd);
     }
 
     /// <summary>One preview card.</summary>
@@ -205,11 +205,8 @@ public partial class PreviewFlyout : Window
         public void Refresh() => PropertyChanged?.Invoke(this, new(string.Empty));
     }
 
-    private const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWA_BORDER_COLOR = 34;
-    private const int DWMWCP_ROUND = 2;
     private const int DWM_TNP_RECTDESTINATION = 0x1, DWM_TNP_OPACITY = 0x4, DWM_TNP_VISIBLE = 0x8, DWM_TNP_SOURCECLIENTAREAONLY = 0x10;
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
@@ -233,9 +230,6 @@ public partial class PreviewFlyout : Window
     [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(IntPtr thumb);
     [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(IntPtr thumb, ref DWM_THUMBNAIL_PROPERTIES props);
     [DllImport("dwmapi.dll")] private static extern int DwmQueryThumbnailSourceSize(IntPtr thumb, out SIZE size);
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
-    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);

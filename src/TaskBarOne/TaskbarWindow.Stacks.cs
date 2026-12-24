@@ -23,15 +23,15 @@ public partial class TaskbarWindow
 
     // What the stack buttons were last built from, so unrelated setting changes don't rebuild them.
     private List<FolderStack>? _builtStacks;
-    private int _builtStackPixels;
+    private int[]? _builtStackSizes;
     private FolderStack? _openStack;
 
     private void ApplyStacks()
     {
         var stacks = AppSettings.Current.Stacks;
-        if (ReferenceEquals(stacks, _builtStacks) && _builtStackPixels == PinnedApp.IconPixels) return;
+        if (ReferenceEquals(stacks, _builtStacks) && _builtStackSizes == Tasks.IconSizes.Current) return;
         _builtStacks = stacks;
-        _builtStackPixels = PinnedApp.IconPixels;
+        _builtStackSizes = Tasks.IconSizes.Current;
 
         StackList.Children.Clear();
         foreach (var stack in stacks) StackList.Children.Add(StackButton(stack));
@@ -53,7 +53,7 @@ public partial class TaskbarWindow
         icon.SetResourceReference(HeightProperty, "TaskIconSize");
         // Pixel for pixel, like the app icons; magnification turns the scaling smooth while it grows.
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.NearestNeighbor);
-        icon.Children.Add(new Tasks.CrispIcon { Source = GetIcon(stack.Path, PinnedApp.IconPixels) });
+        icon.Children.Add(new Tasks.CrispIcon { Source = Tasks.IconSizes.Load(stack.Path) });
 
         var tile = new Grid { Children = { icon } };
         tile.SetResourceReference(WidthProperty, "TaskTileWidth");

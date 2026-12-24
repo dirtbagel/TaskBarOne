@@ -6,7 +6,7 @@ using TaskBarOne.Tasks;
 
 namespace TaskBarOne;
 
-// Hover an open app's icon to see live previews of its windows.
+// Hover an open app's icon to see live previews of its windows, or a closed one's to see its name.
 public partial class TaskbarWindow
 {
     private PreviewFlyout? _previews;
@@ -19,7 +19,7 @@ public partial class TaskbarWindow
         _previewShowDelay.Tick += (_, _) =>
         {
             _previewShowDelay.Stop();
-            if (_hovered is { } h && h.Item.IsRunning) Previews.ShowFor(h.Item, h.Anchor);
+            if (_hovered is { } h) Previews.ShowFor(h.Item, h.Anchor, NameClearance);
         };
         _previewHideDelay.Tick += (_, _) =>
         {
@@ -51,20 +51,26 @@ public partial class TaskbarWindow
         }
     }
 
+    // How far a fully magnified icon reaches past its tile, in DIPs on screen.
+    private double NameClearance
+    {
+        get
+        {
+            if (!Magnifies) return 0;
+            double icon = Settings.AppSettings.Current.IconMetrics.Icon;
+            double amount = Math.Clamp(Settings.AppSettings.Current.MagnifyAmount, 1, MaxMagnify);
+            return Math.Max(0, icon * (amount - 1) - (ContentHeight - icon) / 2) * _appliedScale;
+        }
+    }
+
     private void Task_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is not FrameworkElement anchor || ItemOf(sender) is not { } item) return;
         _hovered = (item, anchor);
         _previewHideDelay.Stop();
 
-        if (!item.IsRunning)
-        {
-            HidePreviews();
-            return;
-        }
-
         // Already showing previews: switch straight to this app, like the stock taskbar.
-        if (_previews?.IsVisible == true) Previews.ShowFor(item, anchor);
+        if (_previews?.IsVisible == true) Previews.ShowFor(item, anchor, NameClearance);
         else _previewShowDelay.Start();
     }
 

@@ -47,18 +47,26 @@ internal static class MonitorMetrics
         return scales;
     }
 
+    /// <summary>
+    /// A name for a monitor that stays the same when screens are unplugged and plugged back in: which screen it is and
+    /// which socket it's on. Windows' own "\\.\DISPLAY1" is only a number, and can pass to another screen.
+    /// </summary>
+    public static string StableId(string deviceName) => InterfaceName(deviceName) ?? deviceName;
+
+    // \\?\DISPLAY#GBT270D#5&2b0e…&UID4353#{e6f07b5f-…}
+    private static string? InterfaceName(string deviceName)
+    {
+        var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+        return EnumDisplayDevices(deviceName, 0, ref dd, EDD_GET_DEVICE_INTERFACE_NAME) && dd.DeviceID is { Length: > 0 } id ? id : null;
+    }
+
     // EDID detailed timing descriptor #1 (offset 54) holds the image size in mm at bytes 12–14;
     // the basic block (bytes 21–22) has it in whole cm as a fallback.
     private static (int W, int H)? PhysicalSizeMm(string deviceName)
     {
         try
         {
-            var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
-            if (!EnumDisplayDevices(deviceName, 0, ref dd, EDD_GET_DEVICE_INTERFACE_NAME)) return null;
-
-            // \\?\DISPLAY#GBT270D#5&2b0e…&UID4353#{e6f07b5f-…}
-            string[] parts = dd.DeviceID.Split('#');
-            if (parts.Length < 3) return null;
+            if (InterfaceName(deviceName)?.Split('#') is not { Length: >= 3 } parts) return null;
 
             using var key = Registry.LocalMachine.OpenSubKey(
                 $@"SYSTEM\CurrentControlSet\Enum\DISPLAY\{parts[1]}\{parts[2]}\Device Parameters");

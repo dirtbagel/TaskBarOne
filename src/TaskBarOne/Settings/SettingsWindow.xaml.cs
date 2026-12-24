@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using ManagedShell.AppBar;
 
 namespace TaskBarOne.Settings;
 
@@ -31,6 +32,9 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         SourceInitialized += (_, _) => UseDarkTitleBar();
+        // Never taller than the smallest screen has room for, so it fits whichever one it opens on or is dragged to.
+        MaxHeight = AppBarScreen.FromAllScreens()
+            .Select(s => s.WorkingArea.Height / Display.MonitorMetrics.DpiScale(s.HMonitor)).DefaultIfEmpty(double.PositiveInfinity).Min();
 
         (_settings.Layout == LayoutOption.Dock ? LayoutDock : LayoutBar).IsChecked = true;
         (_settings.Position == PositionOption.Top ? PositionTop : PositionBottom).IsChecked = true;
@@ -110,6 +114,7 @@ public partial class SettingsWindow : Window
         var pages = Pages;
         for (int i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == _lastTab ? Visibility.Visible : Visibility.Hidden;
+        PageScroll.ScrollToTop();
     }
 
     private void Position_Checked(object sender, RoutedEventArgs e)

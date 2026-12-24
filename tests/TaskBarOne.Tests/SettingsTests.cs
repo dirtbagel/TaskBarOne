@@ -87,4 +87,17 @@ public class SettingsTests : TempFolder
 
         Assert.Equal(0, heard);
     }
+
+    [Fact]
+    public void Monitor_choices_move_from_the_display_number_to_the_screen_itself()
+    {
+        var settings = Load("""{ "Monitors": [ { "Id": "\\\\.\\DISPLAY1", "AutoHide": true, "OverWindows": false } ] }""");
+
+        settings.AdoptMonitorIds([(@"\\.\DISPLAY1", "main"), (@"\\.\DISPLAY2", "second")]);
+        settings.AdoptMonitorIds([(@"\\.\DISPLAY1", "second"), (@"\\.\DISPLAY2", "main")]); // replugged: numbers swapped
+
+        Assert.True(settings.OptionsFor("main").AutoHide);
+        Assert.False(settings.OptionsFor("second").AutoHide);
+        Assert.True(AppSettings.LoadFrom(PathOf("settings.json")).OptionsFor("main").AutoHide);
+    }
 }
