@@ -39,7 +39,7 @@ internal sealed record FanEntry(string Label, Action Open)
 internal sealed class FanWindow : Window
 {
     private const double IconSize = 44, Step = 54, LabelWidth = 220, LabelGap = 10, Clear = 10;
-    private const double OpenMs = 460, CloseMs = 170, StaggerMs = 9;
+    private const double OpenMs = 460, CloseMs = 190, StaggerMs = 9;
     public const int MostEntries = 12;
 
     // Fully clear pixels of a window like this let the mouse through.
@@ -170,6 +170,7 @@ internal sealed class FanWindow : Window
         // The first entry is on top, so the rest come out from behind it.
         for (int i = 0; i < _blades.Count; i++) Panel.SetZIndex(_blades[i].Body, _blades.Count - i);
 
+        Prepaint(true);
         int px = (int)Math.Round(IconSize * _dpi);
         var pictures = _blades.Where(b => b.Entry.Icon is not null).ToList();
         IconLoader.Load(pictures.Select(b => (Func<ImageSource?>)(() => b.Entry.Icon!(px))).ToList(), TimeSpan.FromMilliseconds(120),
@@ -265,6 +266,20 @@ internal sealed class FanWindow : Window
         else CompositionTarget.Rendering -= OnFrame;
     }
 
+    /// <summary>
+    /// While they swing, names and icons are kept as finished pictures that only have to be moved: drawing twelve of them
+    /// anew each time cost most of the frames. At rest they're drawn properly, which is sharper.
+    /// </summary>
+    private void Prepaint(bool on)
+    {
+        foreach (var part in _blades.SelectMany(b => b.Body.Children.OfType<FrameworkElement>()).Where(p => p is not Rectangle))
+            part.CacheMode = on ? new BitmapCache(_dpi) { SnapsToDevicePixels = false } : null;
+    }
+
+    private static readonly bool Debug = Environment.GetEnvironmentVariable("TASKBARONE_DEBUG_MOTION") == "1";
+    private bool _opening = true;
+    private int _frames;
+
     private TimeSpan? _lastFrame;
     private int _framesBefore;
 
@@ -290,8 +305,17 @@ internal sealed class FanWindow : Window
                 busy = true;
             }
         }
-        busy |= Move();
+        bool moving = Move();
+        _frames++;
+        if (!moving && _opening && !_folding)
+        {
+            _opening = false;
+            Prepaint(false);
+            if (Debug) Log.Error($"[motion] fan of {_blades.Count} opened in {_clock.ElapsedMilliseconds} ms, {_frames} frames");
+        }
+        busy |= moving;
         if (busy) return;
+        if (Debug && _folding) Log.Error($"[motion] fan closed in {_clock.ElapsedMilliseconds} ms, {_frames} frames");
         Moving(false);
         if (_folding) Close();
     }
@@ -336,6 +360,8 @@ internal sealed class FanWindow : Window
         _outside.Stop();
         if (Mouse.Captured == _canvas) Mouse.Capture(null);
         IsHitTestVisible = false;
+        _frames = 0;
+        Prepaint(true);
         _clock.Restart();
         Moving(true);
         Folding?.Invoke(this, EventArgs.Empty);

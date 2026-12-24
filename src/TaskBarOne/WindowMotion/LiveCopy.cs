@@ -51,13 +51,16 @@ internal sealed class LiveCopy : IDisposable
         // Windows can be asked for a part, but counts it from the window's clear resizing border while leaving that out of
         // the size it gives. So the whole picture is asked for, larger than this window, which cuts off the rest.
         double across = (double)width / (part.Right - part.Left), down = (double)height / (part.Bottom - part.Top);
+        // Without the outermost line: it's a window's half-clear outline, which is black in a picture.
+        int side = Math.Max(1, (int)Math.Round(across)), top = Math.Max(1, (int)Math.Round(down));
+        (x, y, width, height) = (x + side, y + top, width - 2 * side, height - 2 * top);
         var props = new THUMBNAIL_PROPERTIES
         {
             dwFlags = 0x1 | 0x4 | 0x8, // where, opacity, visible
             rcDestination = new RECT
             {
-                Left = (int)Math.Round(-part.Left * across), Top = (int)Math.Round(-part.Top * down),
-                Right = (int)Math.Round((Size.Width - part.Left) * across), Bottom = (int)Math.Round((Size.Height - part.Top) * down),
+                Left = (int)Math.Round(-part.Left * across) - side, Top = (int)Math.Round(-part.Top * down) - top,
+                Right = (int)Math.Round((Size.Width - part.Left) * across) - side, Bottom = (int)Math.Round((Size.Height - part.Top) * down) - top,
             },
             opacity = 255,
             fVisible = true,
