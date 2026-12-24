@@ -9,7 +9,7 @@ Built with C# / .NET 9 / WPF and [ManagedShell](https://github.com/cairoshell/Ma
 > [!NOTE]
 > I made TaskBarOne for myself, with my own setup and habits in mind. I'm sharing it in case it's useful to someone else, but long-term support is not guaranteed.
 >
-> - **It's being worked on again.** Fixes come first, then a redesign.
+> - **It's being worked on again.** 1.0.0 is the redesign; what comes next depends on what turns up in daily use.
 > - **I decide what goes in.** You're welcome to open an issue, but it may stay open if it doesn't come up on my machines.
 >
 > You're welcome to fork it and change it however you like.
@@ -53,28 +53,32 @@ Only one taskbar can run at a time. `-Test` closes the installed TaskBarOne, run
 - Right-click the bar → **Quit TaskBarOne**, or
 - press **Ctrl+Alt+Shift+Q**.
 
-Quitting brings the stock Windows taskbar back. If TaskBarOne crashes or is killed, a small watchdog process restores the stock taskbar too. As a last resort, restarting Windows Explorer from Task Manager also restores it.
+Quitting brings the stock Windows taskbar back. If TaskBarOne crashes or is killed, a small watchdog process restores the stock taskbar too. After a crash it also starts TaskBarOne again, up to three times in a row. As a last resort, restarting Windows Explorer from Task Manager also restores it.
 
 Errors are logged to `%LOCALAPPDATA%\TaskBarOne\error.log` (over 1 MB, it moves to `error.old.log`).
 
 ## Using it
 
-- **Apps:** click to switch or minimize, Shift+click or middle-click for a new window, right-click for recent items, window list, pin/unpin and close. Drag icons to reorder.
+- **Apps:** click to switch or minimize, Shift+click or middle-click for a new window, right-click for the app's own actions (such as a new private window), recent items, window list, pin/unpin and close. Scroll on an app with several windows to go through them. Drag icons to reorder, or hold a dragged file over an app to bring it forward and drop the file there.
+- **More apps than fit:** the last ones move behind a **…** button.
+- **Start:** click for the Start menu, right-click for Windows' menu of system tools.
 - **Previews:** hover an open app to see live previews of its windows, or a closed one to see its name.
 - **Notifications:** pop-ups that older apps send through their tray icon appear by the main bar, one at a time. Click one to open it. They stay away during full-screen games.
 - **Folder stacks:** right-click the bar → **Add folder stack…**, or drop a folder from File Explorer onto the apps. A stack sits after the apps; click it to fan out its newest 30 files, click one to open it or drag it out to another app. Right-click a stack to sort by name, move it, open the folder or remove it.
 - **Keyboard:** Win+1…9 (and Win+0) switch to the app at that position; add Shift for a new window.
-- **Status area:** click network/volume/battery for quick settings, scroll on it to change volume, middle-click to mute. The clock opens the calendar and notifications.
+- **Status area:** click network/volume/battery for quick settings, scroll on it to change volume, middle-click to mute; the level shows as you do. The clock opens the calendar and notifications.
 
 ## Settings
 
 Right-click an empty part of the bar → **TaskBarOne settings…**, or start TaskBarOne again while it's running. Changes apply immediately and are saved to `%LOCALAPPDATA%\TaskBarOne\settings.json`. If that file is ever damaged, only the unreadable values go back to their defaults, and the damaged file is kept beside it as `settings.damaged.json`. The same goes for `pins.json`.
 
-- **Appearance:** bar or floating dock, bottom or top, solid/glass/frosted background, colour and opacity, size (or drag the bar's inner edge), icon size, alignment, the open-app marker, the highlight colour (blue or the Windows accent), magnify on hover.
-- **Dock:** roundness, distance from the edge, and sitting over windows (per display).
+- **Look:** six ready-made looks, or your own: dark, light or the same as Windows; solid, glass or frosted; colour and opacity. Open apps light up in their icon's own colour, blue or the Windows accent.
+- **Taskbar:** bar or floating dock, bottom or top, alignment, size (or drag the bar's inner edge), icon size, magnify on hover, the dock's roundness and distance from the edge, and the dock sitting over windows (per display).
 - **Auto-hide:** per display, with an optional clock that stays in the corner, the animation and its speed, and the hide delay.
-- **Widgets:** System monitor (RAM, CPU, GPU, ping) and Now playing, next to the apps or the tray.
-- **Displays** and **General:** bars on every display, which apps each shows, the same physical size everywhere, the clock, start with Windows, updates.
+- **Widgets:** System monitor (RAM, CPU, GPU, ping) and Now playing, next to the apps or the tray. Now playing can ignore an app, such as a browser.
+- **Displays** and **General:** bars on every display, which apps each shows, the same physical size everywhere, the clock, start with Windows, updates, and a backup of your settings and pins in one file.
+
+The first start opens a small window with the looks and the few other choices worth making at the beginning. Everything stops moving when Windows' **Animation effects** are off, and high contrast is respected.
 
 ## Multiple displays
 
@@ -126,6 +130,7 @@ Worth reporting as an issue if you hit them:
 - **v2: looks.** Floating dock, glass/frosted/solid styles, resizing, magnification.
 - **v3: widgets.** Auto-hide for the bar, the top edge, System monitor and Now playing widgets.
 - **v4: polish.** Lowest resource use: Windows events instead of polling, fewer repaints.
+- **1.0: the redesign.** One material everywhere, light and dark looks, app colours, new settings, first-start window.
 
 ## License
 

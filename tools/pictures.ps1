@@ -15,6 +15,7 @@ public static class Native {
 }
 '@
 [Native]::SetProcessDPIAware() | Out-Null
+$ErrorActionPreference = 'Continue'
 $out = New-Item pictures -ItemType Directory -Force
 $exe = Get-ChildItem src/TaskBarOne/bin/Release -Recurse -Filter TaskBarOne.exe | Select-Object -First 1 -ExpandProperty FullName
 $data = Join-Path $env:LOCALAPPDATA 'TaskBarOne Test'

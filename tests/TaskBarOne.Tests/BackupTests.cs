@@ -34,6 +34,7 @@ public class RestartTests
     [Theory]
     [InlineData(0u, 0, 0, false)]           // quit
     [InlineData(1u, 0, 0, false)]           // Task Manager's End task
+    [InlineData(uint.MaxValue, 0, 0, false)] // Stop-Process
     [InlineData(64u, 0, 9, true)]           // asked for, after a restore
     [InlineData(0xE0434352u, 0, 0, true)]   // a crash
     [InlineData(0xC0000005u, 0, 2, true)]

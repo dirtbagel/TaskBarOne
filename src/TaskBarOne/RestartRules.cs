@@ -10,8 +10,9 @@ internal static class RestartRules
     {
         if (exitCode == Asked) return true;
         // Crashes end with a Windows error code, which has its top bit set. Quitting (0) and Task Manager's End task (1)
-        // are someone's choice, and the last two are Windows closing programs down as you sign out.
-        bool crashed = exitCode >= 0x80000000 && exitCode is not (0xC000013A or 0xC0000142);
+        // are someone's choice. So is all ones, which PowerShell's Stop-Process and other tools end a program with. The
+        // last two are Windows closing programs down as you sign out.
+        bool crashed = exitCode >= 0x80000000 && exitCode is not (uint.MaxValue or 0xC000013A or 0xC0000142);
         return crashed && (restarts < MostInARow || ranFor > LongEnough);
     }
 
