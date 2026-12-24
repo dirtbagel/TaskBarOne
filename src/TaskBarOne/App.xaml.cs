@@ -153,6 +153,7 @@ public partial class App : Application
         {
             Log.Error("Couldn't follow Windows colour changes", ex);
         }
+        InitUpdates();
         _started = true;
     }
 
@@ -316,6 +317,7 @@ public partial class App : Application
             AppSettings.Current.PropertyChanged -= OnSettingChanged;
             _rebuildDelay.Stop();
             _iconDelay.Stop();
+            _updateTimer.Stop();
             _showSettingsWait?.Unregister(null);
             _winKeys?.Dispose();
             _polling?.Dispose();

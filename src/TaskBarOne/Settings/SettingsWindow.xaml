@@ -387,6 +387,29 @@
     </StackPanel>
 
     <StackPanel x:Name="GeneralPage" Visibility="Hidden">
+        <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" />
+        <Border x:Name="UpdatesCard" Background="{StaticResource Card}" CornerRadius="8">
+            <StackPanel>
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,170,0">
+                        <TextBlock x:Name="VersionText" />
+                        <TextBlock x:Name="UpdateStatus" FontSize="11.5" Foreground="{StaticResource BarTextDim}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Border Background="{StaticResource SegmentTrack}" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="UpdateAction" Style="{StaticResource BarButton}" Padding="12,5" Margin="0,-4" Click="UpdateAction_Click" />
+                    </Border>
+                </Grid>
+                <Rectangle Height="1" Fill="#14FFFFFF" Margin="14,0" />
+                <Grid Style="{StaticResource Row}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,56,0">
+                        <TextBlock Text="Download updates automatically" />
+                        <TextBlock Text="Installing one always waits for your click" FontSize="11.5" Foreground="{StaticResource BarTextDim}" />
+                    </StackPanel>
+                    <CheckBox x:Name="AutoUpdate" Style="{StaticResource Toggle}" HorizontalAlignment="Right"
+                              Click="Toggle_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
         <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
         <Border Background="{StaticResource Card}" CornerRadius="8">
             <Grid Style="{StaticResource Row}">

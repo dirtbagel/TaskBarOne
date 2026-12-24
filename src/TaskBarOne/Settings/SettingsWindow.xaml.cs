@@ -43,8 +43,8 @@ public partial class SettingsWindow : Window
         }).IsChecked = true;
         InitTint();
         BarOpacity.Value = _settings.CurrentStyleOpacity;
-        BarSize.Minimum = TaskbarWindow.MinBarSize;
-        BarSize.Maximum = TaskbarWindow.MaxBarSize;
+        BarSize.Minimum = AppSettings.MinBarSize;
+        BarSize.Maximum = AppSettings.MaxBarSize;
         BarSize.Value = _settings.BarSize;
         HideDelay.Value = _settings.HideDelay;
         DockRoundness.Value = _settings.DockRoundness;
@@ -85,12 +85,14 @@ public partial class SettingsWindow : Window
         ShowSeconds.IsChecked = _settings.ShowSeconds;
         ShowDate.IsChecked = _settings.ShowDate;
         StartWithWindows.IsChecked = _settings.StartWithWindows;
+        StartWithWindows.IsEnabled = !Edition.IsTest;
         ShowOnAllDisplays.IsChecked = _settings.ShowOnAllDisplays;
         MatchPhysicalSize.IsChecked = _settings.MatchPhysicalSize;
         (_settings.AppsOnTaskbars == AppsOnTaskbarsOption.WhereOpen ? AppsWhereOpen : AppsAll).IsChecked = true;
 
         PingHost.Text = _settings.PingHost;
         BuildWidgetList();
+        InitUpdates();
 
         Tabs[_lastTab].IsChecked = true;
         _loading = false;
@@ -218,6 +220,7 @@ public partial class SettingsWindow : Window
         else if (sender == ShowDate) _settings.ShowDate = ShowDate.IsChecked == true;
         else if (sender == StartWithWindows) _settings.StartWithWindows = StartWithWindows.IsChecked == true;
         else if (sender == ShowOnAllDisplays) _settings.ShowOnAllDisplays = ShowOnAllDisplays.IsChecked == true;
+        else if (sender == AutoUpdate) _settings.AutoUpdate = AutoUpdate.IsChecked == true;
         else if (sender == KeepClockVisible) _settings.KeepClockVisible = KeepClockVisible.IsChecked == true;
         else if (sender == Magnify) _settings.Magnify = Magnify.IsChecked == true;
         else if (sender == MatchPhysicalSize) _settings.MatchPhysicalSize = MatchPhysicalSize.IsChecked == true;

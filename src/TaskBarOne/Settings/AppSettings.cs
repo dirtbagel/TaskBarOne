@@ -1,9 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Win32;
+using TaskBarOne.Saving;
 
 namespace TaskBarOne.Settings;
 
@@ -54,16 +53,14 @@ public sealed record FolderStack(string Path, StackSort Sort = StackSort.Newest)
 public sealed class AppSettings : INotifyPropertyChanged
 {
     private static readonly string FilePath = Path.Combine(Log.Folder, "settings.json");
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    private string _path = FilePath;
+
+    public const double MinBarSize = 0.75, MaxBarSize = 1.5;
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "TaskBarOne";
 
-    public static AppSettings Current { get; } = Load();
+    public static AppSettings Current { get; } = LoadFrom(FilePath);
 
     private LayoutOption _layout = LayoutOption.Bar;
     private PositionOption _position = PositionOption.Bottom;
@@ -90,6 +87,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     private AppsOnTaskbarsOption _appsOnTaskbars = AppsOnTaskbarsOption.AllTaskbars;
     private bool _matchPhysicalSize = true;
     private List<FolderStack> _stacks = [];
+    private bool _autoUpdate = true;
 
     public LayoutOption Layout { get => _layout; set => Set(ref _layout, value); }
     public PositionOption Position { get => _position; set => Set(ref _position, value); }
@@ -174,6 +172,9 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>Size every bar to the same physical height as the main display's, using each monitor's real size.</summary>
     public bool MatchPhysicalSize { get => _matchPhysicalSize; set => Set(ref _matchPhysicalSize, value); }
 
+    /// <summary>Look for new versions and download them. Installing one always waits for a click.</summary>
+    public bool AutoUpdate { get => _autoUpdate; set => Set(ref _autoUpdate, value); }
+
     /// <summary>Kept in Windows' Run key rather than the file, so it's always the truth.</summary>
     [JsonIgnore]
     public bool StartWithWindows
@@ -185,6 +186,7 @@ public sealed class AppSettings : INotifyPropertyChanged
         }
         set
         {
+            if (Edition.IsTest) return; // it's the everyday copy's setting
             try
             {
                 using var key = Registry.CurrentUser.CreateSubKey(RunKey);
@@ -219,43 +221,39 @@ public sealed class AppSettings : INotifyPropertyChanged
         Raise(name);
     }
 
-    private void Raise([CallerMemberName] string name = "") =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    /// <summary>
+    /// Tells everyone still listening. A plain Invoke also calls listeners that were removed part-way through: a
+    /// change that rebuilds the bars closed the old one, which then heard about the change anyway and started its
+    /// clock again, so it was never let go.
+    /// </summary>
+    private void Raise([CallerMemberName] string name = "")
+    {
+        var args = new PropertyChangedEventArgs(name);
+        foreach (var listener in PropertyChanged?.GetInvocationList() ?? [])
+        {
+            if (PropertyChanged?.GetInvocationList().Contains(listener) == true)
+                ((PropertyChangedEventHandler)listener)(this, args);
+        }
+    }
 
     // Deserializing goes through the setters; this keeps them from saving the file back mid-read.
     private static bool _loading;
 
-    private static AppSettings Load()
+    internal static AppSettings LoadFrom(string path)
     {
+        AppSettings? loaded;
+        bool cleanUp;
         _loading = true;
-        bool cleanUp = false;
-        AppSettings? loaded = null;
         try
         {
-            if (File.Exists(FilePath) && JsonNode.Parse(File.ReadAllText(FilePath)) is JsonObject json)
-            {
-                // Older files can name a background style that no longer exists, which would otherwise fail the
-                // whole read and reset every setting. Such a style falls back to Solid.
-                if (json["BarStyle"] is JsonValue style && style.TryGetValue(out string? name)
-                    && !Enum.TryParse<BarStyleOption>(name, out _))
-                {
-                    json["BarStyle"] = nameof(BarStyleOption.Solid);
-                    cleanUp = true;
-                }
-                // Settings that no longer exist are dropped from the file.
-                cleanUp |= json.Any(kv => typeof(AppSettings).GetProperty(kv.Key) is null);
-                loaded = json.Deserialize<AppSettings>(Json);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Couldn't read settings.json; using defaults", ex);
+            loaded = SavedFile.Read<AppSettings>(path, out cleanUp);
         }
         finally
         {
             _loading = false;
         }
         loaded ??= new AppSettings();
+        loaded._path = path;
         cleanUp |= loaded.ClampToRanges();
         if (cleanUp) loaded.Save();
         return loaded;
@@ -269,7 +267,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     {
         var before = (_barSize, _dockMargin, _dockRoundness, _magnifyAmount, _hideDelay, _animationSpeed,
                       _solidOpacity, _glassOpacity, _frostedOpacity);
-        _barSize = Math.Clamp(_barSize, TaskbarWindow.MinBarSize, TaskbarWindow.MaxBarSize);
+        _barSize = Math.Clamp(_barSize, MinBarSize, MaxBarSize);
         _dockMargin = Math.Clamp(_dockMargin, 0, 24);
         _dockRoundness = Math.Clamp(_dockRoundness, 0, 24);
         _magnifyAmount = Math.Clamp(_magnifyAmount, 1.2, 2);
@@ -282,18 +280,5 @@ public sealed class AppSettings : INotifyPropertyChanged
                           _solidOpacity, _glassOpacity, _frostedOpacity);
     }
 
-    private void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Log.Folder);
-            string tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
-            File.Move(tmp, FilePath, overwrite: true);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Couldn't save settings.json", ex);
-        }
-    }
+    private void Save() => SavedFile.Write(_path, this);
 }

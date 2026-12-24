@@ -43,6 +43,9 @@
     <Border x:Name="Root">
         <Border.ContextMenu>
             <ContextMenu>
+                <!-- Only while an update is ready (TaskbarWindow.Updates.cs). -->
+                <MenuItem x:Name="UpdateMenuItem" Visibility="Collapsed" Click="Update_Click" />
+                <Separator x:Name="UpdateMenuLine" Visibility="Collapsed" />
                 <MenuItem Header="TaskBarOne settings…" Click="Settings_Click" />
                 <MenuItem Header="Add folder stack…" Click="AddStack_Click" />
                 <MenuItem Header="Task Manager" Click="TaskManager_Click" />
@@ -249,6 +252,10 @@
             <StackPanel x:Name="StatusArea" Orientation="Horizontal">
                 <!-- Widgets set to sit next to the tray. -->
                 <StackPanel x:Name="TrayWidgets" Orientation="Horizontal" />
+                <!-- Shown only while an update is downloaded and ready to install. -->
+                <Button x:Name="UpdateButton" Style="{StaticResource BarButton}" Padding="6,0" Visibility="Collapsed" Click="Update_Click">
+                    <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{StaticResource Accent}" />
+                </Button>
                 <Button x:Name="ChevronButton" Style="{StaticResource BarButton}" Padding="6,0" ToolTip="Show hidden icons"
                         Click="Chevron_Click">
                     <TextBlock x:Name="ChevronGlyph" Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11"

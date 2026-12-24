@@ -62,6 +62,7 @@ public partial class TaskbarWindow : AppBarWindow
         InitResizeGrip();
         InitMagnify();
         InitWidgets();
+        InitUpdateButton();
 
         _clockTimer.Tick += (_, _) => UpdateClock();
         ApplySettings();
