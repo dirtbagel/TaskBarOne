@@ -65,6 +65,8 @@ public partial class TaskbarWindow : AppBarWindow
         InitUpdateButton();
         InitOverflow();
         InitHoldOver();
+        InitDrag();
+        InitBounce();
 
         _clockTimer.Tick += (_, _) => UpdateClock();
         ApplySettings();
@@ -87,6 +89,7 @@ public partial class TaskbarWindow : AppBarWindow
             _clockTimer.Stop();
             _hideTimer.Stop();
             _startWatch.Stop();
+            _fan?.Close();
             if (_isPrimary) UnregisterHotKey(Handle, HotkeyQuitId);
         };
     }
@@ -376,6 +379,29 @@ public partial class TaskbarWindow : AppBarWindow
         return IntPtr.Zero;
     }
 
+    /// <summary>Whether it's still along the whole of its monitor. After sleep or replugging, Windows can leave it elsewhere.</summary>
+    public bool IsInPlace
+    {
+        get
+        {
+            if (Handle == IntPtr.Zero || !GetWindowRect(Handle, out var r)) return false;
+            if (MonitorFromWindow(Handle, 2) != Screen.HMonitor) return false;
+            var m = MonitorRect();
+            return Math.Abs(r.Left - m.Left) < 2 && Math.Abs(r.Right - m.Right) < 2
+                && (IsTop ? Math.Abs(r.Top - m.Top) < 2 : Math.Abs(r.Bottom - m.Bottom) < 2);
+        }
+    }
+
+    /// <summary>Back on top of other windows, unless a full-screen app is in front.</summary>
+    public void Recheck() => CheckZOrder();
+
+    /// <summary>Where a window's icon is, in device pixels, if this bar has it.</summary>
+    public Rect? ButtonRect(ApplicationWindow window)
+    {
+        if (_barItems.Holding(window) is not { } item || Container(item) is not { IsVisible: true } icon || PresentationSource.FromVisual(icon) is null) return null;
+        return new Rect(icon.PointToScreen(new Point(0, 0)), icon.PointToScreen(new Point(icon.ActualWidth, icon.ActualHeight)));
+    }
+
     // ---- App icons ----
 
     private static BarItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as BarItem;
@@ -387,50 +413,11 @@ public partial class TaskbarWindow : AppBarWindow
         _dragStart = e.GetPosition(this);
     }
 
-    // Drag an icon sideways to reorder. Icons move live under the cursor; the order is saved on drop.
-    private void Task_MouseMove(object sender, MouseEventArgs e)
-    {
-        if (e.LeftButton != MouseButtonState.Pressed || _dragStart is not { } start
-            || sender is not Button button || ItemOf(sender) is not { } item)
-            return;
-
-        var delta = e.GetPosition(this) - start;
-        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
-            && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
-            return;
-
-        _dragStart = null;
-        button.ReleaseMouseCapture();
-        _dragging = true;
-        DragDrop.DoDragDrop(button, new DataObject(typeof(BarItem), item), DragDropEffects.Move);
-        _dragging = false;
-        RestartHideTimer();
-    }
-
     private void TaskList_DragOver(object sender, DragEventArgs e)
     {
-        // Anything else (a folder from File Explorer) goes on to the pill, which can make it a stack. Held over an open
-        // app, it brings that app up to be dropped into.
-        if (e.Data.GetData(typeof(BarItem)) is not BarItem dragged)
-        {
-            HoldOver(ItemAt(e));
-            return;
-        }
-
-        e.Effects = DragDropEffects.Move;
-        e.Handled = true;
-
-        for (int i = 0; i < TaskList.Items.Count; i++)
-        {
-            if (TaskList.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container) continue;
-            double x = e.GetPosition(container).X;
-            if (x >= 0 && x < container.ActualWidth)
-            {
-                if (TaskList.Items[i] is BarItem target && target != dragged)
-                    _taskGroups.Move(dragged.Group, _taskGroups.Groups.IndexOf(target.Group));
-                return;
-            }
-        }
+        // A file or folder from another app: it goes on to the pill, which can make a folder a stack. Held over an open
+        // app, it brings that app up to be dropped into. (Icons are dragged in TaskbarWindow.Drag.cs.)
+        HoldOver(ItemAt(e));
     }
 
     private BarItem? ItemAt(DragEventArgs e)
@@ -453,7 +440,7 @@ public partial class TaskbarWindow : AppBarWindow
         if (item == _heldOver) return;
         _heldOver = item;
         _holdOver.Stop();
-        if (item?.IsRunning == true) _holdOver.Start();
+        if (item is { IsRunning: true, IsFolder: false }) _holdOver.Start();
     }
 
     private void InitHoldOver()
@@ -467,30 +454,27 @@ public partial class TaskbarWindow : AppBarWindow
         Closed += (_, _) => _holdOver.Stop();
     }
 
-    private void TaskList_Drop(object sender, DragEventArgs e)
-    {
-        HoldOver(null);
-        if (e.Data.GetData(typeof(BarItem)) is not BarItem) return;
-        _taskGroups.SaveOrder();
-        e.Handled = true;
-    }
+    private void TaskList_Drop(object sender, DragEventArgs e) => HoldOver(null);
 
     private void Task_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is not { } item) return;
+        if (ItemOf(sender) is not { IsGap: false } item) return;
+        if (item.IsFolder)
+        {
+            ToggleGroupFan((FrameworkElement)sender, item);
+            return;
+        }
 
         bool another = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        if (another || !item.IsRunning) Jump(item);
-        if (another) item.Launch();
+        if (another) StartNew(item);
         else item.Activate();
     }
 
     private void Task_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Middle && ItemOf(sender) is { } item)
+        if (e.ChangedButton == MouseButton.Middle && ItemOf(sender) is { IsGap: false, IsFolder: false } item)
         {
-            Jump(item);
-            item.Launch();
+            StartNew(item);
             e.Handled = true;
         }
     }
@@ -511,114 +495,23 @@ public partial class TaskbarWindow : AppBarWindow
         Input.WinNumberKeys.WithForegroundRights(() => item.Step(step));
     }
 
-    private const double JumpHeight = 7; // design DIPs
-
-    /// <summary>An app being started hops away from the screen edge, landing with a tiny rebound.</summary>
-    private void Jump(BarItem item)
-    {
-        if (!Theme.Motion.Enabled) return;
-        if (TaskList.ItemContainerGenerator.ContainerFromItem(item) is not ContentPresenter container
-            || container.ContentTemplate?.FindName("JumpBox", container) is not FrameworkElement box) return;
-
-        double up = IsTop ? JumpHeight : -JumpHeight;
-        if (box.RenderTransform is not TranslateTransform hop) box.RenderTransform = hop = new TranslateTransform();
-
-        var jump = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(300) };
-        var ms = (double t) => KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(t));
-        jump.KeyFrames.Add(new EasingDoubleKeyFrame(up, ms(100), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-        jump.KeyFrames.Add(new EasingDoubleKeyFrame(0, ms(210), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
-        jump.KeyFrames.Add(new EasingDoubleKeyFrame(up * 0.2, ms(255), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-        jump.KeyFrames.Add(new EasingDoubleKeyFrame(0, ms(300), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
-        hop.BeginAnimation(TranslateTransform.YProperty, jump);
-    }
-
-    // Built on demand so it always lists the app's current windows.
-    private void Task_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not Button button || ItemOf(sender) is not { } item) return;
-        e.Handled = true;
-        HidePreviews();
-
-        var group = item.Group;
-        var windows = item.Windows;
-        var menu = _openMenu = new ContextMenu { PlacementTarget = button, Placement = IsTop ? PlacementMode.Bottom : PlacementMode.Top };
-        menu.Closed += (_, _) => RestartHideTimer();
-
-        // What the app itself offers: a private window, a new message…
-        var actions = Shell.JumpList.Actions(group.AppId);
-        foreach (var action in actions)
-        {
-            var entry = new MenuItem { Header = MenuText(action.Name), ToolTip = action.Description.Length > 0 ? action.Description : null };
-            entry.Click += (_, _) => action.Run();
-            menu.Items.Add(entry);
-        }
-        if (actions.Count > 0) menu.Items.Add(new Separator());
-
-        // Jump list: the app's recent files, as on the stock taskbar.
-        int iconPixels = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX); // drawn at exactly this many
-        var recent = Shell.ShellInterop.GetRecentItems(group.AppId, 8);
-        if (recent.Count > 0)
-        {
-            menu.Items.Add(new MenuItem { Header = "Recent", IsEnabled = false });
-            foreach (var (name, path) in recent)
-            {
-                var entry = new MenuItem
-                {
-                    Header = MenuText(name),
-                    ToolTip = path,
-                    Icon = new Image { Source = Shell.ShellInterop.GetIcon(path, iconPixels), Width = 16, Height = 16 },
-                };
-                entry.Click += (_, _) => ShellHelper.StartProcess(path, "", "open", "");
-                menu.Items.Add(entry);
-            }
-            menu.Items.Add(new Separator());
-        }
-
-        if (windows.Count > 1)
-        {
-            foreach (var window in windows)
-            {
-                var entry = new MenuItem { Header = MenuText(window.Title), IsChecked = window.State == ApplicationWindow.WindowState.Active };
-                entry.Click += (_, _) => window.BringToFront();
-                menu.Items.Add(entry);
-            }
-            menu.Items.Add(new Separator());
-        }
-
-        var launch = new MenuItem { Header = MenuText(group.AppName), Icon = new Image { Source = group.Icon, Width = 16, Height = 16 } };
-        launch.Click += (_, _) => item.Launch();
-        menu.Items.Add(launch);
-
-        var pin = new MenuItem { Header = group.IsPinned ? "Unpin from taskbar" : "Pin to taskbar" };
-        pin.Click += (_, _) =>
-        {
-            if (group.IsPinned) _taskGroups.Unpin(group);
-            else _taskGroups.Pin(group);
-        };
-        menu.Items.Add(pin);
-
-        if (windows.Count > 0)
-        {
-            menu.Items.Add(new Separator());
-            var close = new MenuItem { Header = windows.Count > 1 ? "Close all windows" : "Close window" };
-            close.Click += (_, _) => item.CloseAll();
-            menu.Items.Add(close);
-        }
-
-        menu.IsOpen = true;
-    }
-
     // Menu headers treat "_" as an access-key marker, so "my_file.txt" showed as "myfile.txt"; doubled, it's literal.
     private static string MenuText(string? text) => (text ?? "").Replace("_", "__");
 
     /// <summary>Win+number: the app at that position, as if its icon were clicked (Shift: new window).</summary>
     public void ActivateByIndex(int index, bool newWindow)
     {
-        var present = _barItems.Present;
+        var present = _barItems.Numbered;
         if (index < 0 || index >= present.Count) return;
         var item = present[index];
         HidePreviews();
         PeekBar();
+
+        if (item.IsFolder)
+        {
+            if (TaskList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement icon) ToggleGroupFan(icon, item);
+            return;
+        }
 
         if (newWindow)
         {

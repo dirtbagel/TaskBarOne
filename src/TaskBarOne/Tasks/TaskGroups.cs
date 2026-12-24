@@ -36,6 +36,12 @@ public sealed class TaskGroups : IDisposable
     /// <summary>Monitors that currently have a bar; windows elsewhere are shown on the main bar.</summary>
     public HashSet<IntPtr> MonitorsWithBars { get; } = new();
 
+    /// <summary>
+    /// Where a window's icon is on screen, in device pixels. Windows asks when a window is minimised or comes back, and has
+    /// it fly to and from there; without an answer it goes to a corner.
+    /// </summary>
+    public Func<ApplicationWindow, System.Windows.Rect?>? ButtonRect { get; set; }
+
     public void RefreshIcons()
     {
         foreach (var group in Groups) group.RefreshIcon();
@@ -58,14 +64,88 @@ public sealed class TaskGroups : IDisposable
         _pins.Remove(pin);
         group.Pin = null;
         if (!group.IsRunning) Groups.Remove(group);
+        FoldersDone(); // its app group may be down to one
     }
 
-    /// <summary>Moves an icon (drag to reorder). Pinned icons' order is saved.</summary>
-    public void Move(TaskGroup group, int newIndex)
+    /// <summary>Moves an icon, or all the apps behind one, before another (drag to reorder); to the end without one.</summary>
+    public void Move(IReadOnlyList<TaskGroup> moved, TaskGroup? before) => Arrange(BarOrder.Moved(Groups, moved, before));
+
+    private void Arrange(List<TaskGroup> order)
     {
-        int oldIndex = Groups.IndexOf(group);
-        if (oldIndex < 0 || newIndex < 0 || newIndex >= Groups.Count || oldIndex == newIndex) return;
-        Groups.Move(oldIndex, newIndex);
+        for (int i = 0; i < order.Count; i++)
+        {
+            int now = Groups.IndexOf(order[i]);
+            if (now >= 0 && now != i) Groups.Move(now, i);
+        }
+    }
+
+    // ---- App groups: several apps behind one icon ----
+
+    /// <summary>App groups were made, renamed or taken apart.</summary>
+    public event EventHandler? FoldersChanged;
+
+    public PinFolder? FolderOf(TaskGroup app) => app.Pin is { } pin ? _pins.FolderOf(pin) : null;
+
+    /// <summary>Puts an app behind the same icon as another, making a group of the two if that one isn't in one. Both end up pinned.</summary>
+    public void PutTogether(TaskGroup app, TaskGroup with)
+    {
+        if (app == with || app.Pin?.IsGap == true || with.Pin?.IsGap == true) return;
+        Pin(app);
+        Pin(with);
+        if (app.Pin is not { } pin || with.Pin is not { } other) return; // its window closed just now
+
+        string id = other.Folder.Length > 0 ? other.Folder : Guid.NewGuid().ToString("N");
+        var last = Groups.Last(g => g == with || g.Pin?.Folder == id);
+        Move([app], Groups.SkipWhile(g => g != last).Skip(1).FirstOrDefault(g => g != app));
+        _pins.SetFolder([other, pin], id);
+        FoldersDone();
+    }
+
+    /// <summary>Takes one app out of its group, to just after it.</summary>
+    public void TakeOut(TaskGroup app)
+    {
+        if (app.Pin is not { Folder.Length: > 0 } pin) return;
+        var last = Groups.Last(g => g.Pin?.Folder == pin.Folder);
+        Move([app], Groups.SkipWhile(g => g != last).Skip(1).FirstOrDefault(g => g != app));
+        _pins.SetFolder([pin], "");
+        FoldersDone();
+    }
+
+    /// <summary>Takes a group apart; its apps stay on the bar.</summary>
+    public void TakeApart(string folder)
+    {
+        _pins.SetFolder(Groups.Where(g => g.Pin?.Folder == folder).Select(g => g.Pin!).ToList(), "");
+        FoldersDone();
+    }
+
+    public void Rename(string folder, string name)
+    {
+        _pins.RenameFolder(folder, name);
+        FoldersDone();
+    }
+
+    private void FoldersDone()
+    {
+        Arrange(BarOrder.Together(Groups, g => g.Pin?.Folder ?? ""));
+        SaveOrder();
+        FoldersChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ---- Dividers and spacers ----
+
+    /// <summary>Adds a divider or spacer after the last pinned app, to be dragged where it's wanted.</summary>
+    public void AddGap(PinKind kind)
+    {
+        _pins.Add(PinnedApp.Gap(kind));
+        SyncPins();
+        SaveOrder();
+    }
+
+    public void SetGap(TaskGroup gap, PinKind kind)
+    {
+        if (gap.Pin is not { IsGap: true } pin) return;
+        _pins.SetGap(pin, kind);
+        gap.Pin = pin; // tells the bars
     }
 
     public void SaveOrder() => _pins.SetOrder(Groups.Where(g => g.IsPinned).Select(g => g.Pin!));
@@ -102,6 +182,9 @@ public sealed class TaskGroups : IDisposable
             int lastPinned = Groups.Select((g, i) => g.IsPinned ? i : -1).DefaultIfEmpty(-1).Max();
             Groups.Insert(lastPinned + 1, new TaskGroup("pin:" + pin.Id) { Pin = pin });
         }
+
+        Arrange(BarOrder.Together(Groups, g => g.Pin?.Folder ?? ""));
+        FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Window counts are small, so a full diff on every change is simpler than tracking each event type.
@@ -130,6 +213,11 @@ public sealed class TaskGroups : IDisposable
             }
             group.Add(window);
             _groupOf[window] = group;
+            window.GetButtonRect += (ref ManagedShell.Interop.NativeMethods.ShortRect rect) =>
+            {
+                if (ButtonRect?.Invoke(window) is not { } r) return;
+                (rect.Left, rect.Top, rect.Right, rect.Bottom) = ((short)r.Left, (short)r.Top, (short)r.Right, (short)r.Bottom);
+            };
         }
     }
 }

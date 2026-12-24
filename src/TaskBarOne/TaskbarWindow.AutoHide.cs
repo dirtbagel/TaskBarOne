@@ -86,7 +86,7 @@ public partial class TaskbarWindow
     private bool KeepsBarUp =>
         IsMouseOver || _dragging || _resizing || DateTime.Now < _peekUntil
         || TrayFlyout.IsOpen || Root.ContextMenu?.IsOpen == true || _openMenu?.IsOpen == true
-        || _previews?.IsVisible == true || WidgetFlyout.IsOpen || StackFlyout.IsOpen || OverflowFlyout.IsOpen || VolumeFlyout.IsOpen || _upForStart || NativeMenuOpen();
+        || _previews?.IsVisible == true || WidgetFlyout.IsOpen || StackFlyout.IsOpen || _fan is not null || OverflowFlyout.IsOpen || VolumeFlyout.IsOpen || _upForStart || NativeMenuOpen();
 
     /// <summary>
     /// A tray app's own menu (a standard Windows menu, owned by that app) is open on this monitor. The bar used to

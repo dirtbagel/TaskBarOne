@@ -13,7 +13,8 @@ namespace TaskBarOne;
 
 /// <summary>
 /// Folder stacks: folders pinned after the apps, behind a thin divider, as on the macOS dock. Clicking one fans
-/// its newest files out in a grid; a file opens on click or drags out to another app. Add one from the bar's menu
+/// its newest files out of the icon, or shows more of them in a grid; a file opens on click or drags out to another app. App
+/// groups open in the same fan. Add a stack from the bar's menu
 /// or by dropping a folder on the apps. The list lives in settings, so every bar shows the same stacks.
 /// </summary>
 public partial class TaskbarWindow
@@ -37,6 +38,7 @@ public partial class TaskbarWindow
         foreach (var stack in stacks) StackList.Children.Add(StackButton(stack));
         StackDivider.Visibility = stacks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_openStack is not null && !stacks.Contains(_openStack)) StackFlyout.IsOpen = false;
+        if (_fan?.Source is FolderStack fanned && !stacks.Contains(fanned)) CloseFan();
     }
 
     private Button StackButton(FolderStack stack)
@@ -67,6 +69,7 @@ public partial class TaskbarWindow
             Tag = stack,
             ToolTip = exists ? StackName(stack) : $"{StackName(stack)} (folder not found)",
         };
+        System.Windows.Automation.AutomationProperties.SetName(button, StackName(stack));
         ToolTipService.SetPlacement(button, IsTop ? PlacementMode.Bottom : PlacementMode.Top);
         button.PreviewMouseLeftButtonDown += (_, _) => _stackPressed = button;
         button.Click += (_, _) => ToggleStack(button, stack);
@@ -94,8 +97,60 @@ public partial class TaskbarWindow
 
     // ---- The fan-out ----
 
+    private Fan.FanWindow? _fan;
+
+    /// <summary>Opens a fan out of an icon, or closes the one that's open there.</summary>
+    /// <returns>Null when the click only closed it.</returns>
+    private bool FanWanted(object source)
+    {
+        HidePreviews();
+        if (_fan is not { } fan) return true;
+        fan.Fold(); // another icon's, or one the click hasn't closed yet
+        // The press on the icon has closed its own fan already; the click that follows shouldn't open it again.
+        return !(fan.Source.Equals(source) && DateTime.UtcNow - fan.FoldedAt < TimeSpan.FromMilliseconds(600));
+    }
+
+    private void OpenFan(object source, FrameworkElement icon, List<Fan.FanEntry> entries, Func<int, Fan.FanEntry?> tip)
+    {
+        var fan = _fan = Fan.FanWindow.Open(source, icon, Handle, IsTop, entries, tip);
+        fan.Closed += (_, _) =>
+        {
+            if (_fan == fan) _fan = null;
+            RestartHideTimer();
+        };
+    }
+
+    private void CloseFan() => _fan?.Fold();
+
+    private void ToggleGroupFan(FrameworkElement icon, Tasks.BarItem group)
+    {
+        if (!FanWanted(group.FolderId)) return;
+        var entries = group.Members.Select(app => new Fan.FanEntry(app.AppName, app.Activate)
+        {
+            // From the pin, at the fan's own size; the bar's copy is far smaller.
+            Icon = app.Group.Pin is { } pin ? px => pin.IconAt(px) : null,
+            Marker = app.IsRunning ? app.MarkerBrush : null,
+            Menu = () => ShowAppMenu(app, icon),
+        }).ToList();
+        OpenFan(group.FolderId, icon, entries, _ => null);
+    }
+
+    private void ToggleStackFan(Button button, FolderStack stack)
+    {
+        if (!FanWanted(stack)) return;
+        var files = ReadStack(stack, out string? problem);
+        var entries = files.Select(f => new Fan.FanEntry(f.Name, () => Open(f.FullName)) { Icon = px => GetIcon(f.FullName, px), DragPath = f.FullName }).ToList();
+        OpenFan(stack, button, entries, left => new Fan.FanEntry(
+            problem ?? (left > 0 ? "More in File Explorer" : "Open in File Explorer"), () => Open(stack.Path)) { Glyph = "\uE838" });
+    }
+
     private void ToggleStack(Button button, FolderStack stack)
     {
+        if (stack.View == StackView.Fan)
+        {
+            ToggleStackFan(button, stack);
+            return;
+        }
         HidePreviews();
         // While the flyout is open it takes the press (and shuts on it), but the icon still gets a Click on the
         // release. A Click whose press the icon didn't see is that closing click, as with the hidden-icons chevron.
@@ -267,10 +322,9 @@ public partial class TaskbarWindow
 
     private void ShowStackMenu(Button button, FolderStack stack)
     {
-        HidePreviews();
         StackFlyout.IsOpen = false;
-        var menu = _openMenu = new ContextMenu { PlacementTarget = button, Placement = IsTop ? PlacementMode.Bottom : PlacementMode.Top };
-        menu.Closed += (_, _) => RestartHideTimer();
+        CloseFan();
+        var menu = NewMenu(button);
 
         var open = new MenuItem { Header = "Open in File Explorer" };
         open.Click += (_, _) => Open(stack.Path);
@@ -283,6 +337,10 @@ public partial class TaskbarWindow
             item.Click += (_, _) => ReplaceStack(stack, stack with { Sort = sort });
             menu.Items.Add(item);
         }
+        menu.Items.Add(new Separator());
+
+        foreach (var (view, label) in new[] { (StackView.Fan, "Open as a fan"), (StackView.Grid, "Open as a grid") })
+            menu.Items.Add(Entry(label, () => ReplaceStack(stack, stack with { View = view }), stack.View == view));
         menu.Items.Add(new Separator());
 
         var index = AppSettings.Current.Stacks.IndexOf(stack);

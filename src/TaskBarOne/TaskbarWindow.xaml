@@ -18,6 +18,8 @@
     <appbar:AppBarWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <sys:Double x:Key="TrayIconSize">16</sys:Double>
+        <!-- A divider's or spacer's; the button adds 2 either side (TaskbarWindow.Drag.cs counts on it). -->
+        <sys:Double x:Key="GapWidth">10</sys:Double>
 
         <!-- A notification-area icon; mouse input is passed through to the app that owns it. -->
         <DataTemplate x:Key="TrayIconTemplate" DataType="{x:Type tray:NotifyIcon}">
@@ -50,6 +52,8 @@
                 <Separator x:Name="UpdateMenuLine" Visibility="Collapsed" />
                 <MenuItem Header="TaskBarOne settings…" Click="Settings_Click" />
                 <MenuItem Header="Add folder stack…" Click="AddStack_Click" />
+                <MenuItem Header="Add divider" Click="AddDivider_Click" />
+                <MenuItem Header="Add spacer" Click="AddSpacer_Click" />
                 <MenuItem Header="Task Manager" Click="TaskManager_Click" />
                 <Separator />
                 <MenuItem Header="Quit TaskBarOne" InputGestureText="Ctrl+Alt+Shift+Q" Click="Quit_Click" />
@@ -77,7 +81,8 @@
                 </Button>
 
                 <ItemsControl x:Name="TaskList" Focusable="False" AllowDrop="True"
-                              DragOver="TaskList_DragOver" Drop="TaskList_Drop">
+                              DragOver="TaskList_DragOver" Drop="TaskList_Drop"
+                              MouseMove="TaskList_MouseMove" PreviewMouseLeftButtonUp="TaskList_MouseUp" LostMouseCapture="TaskList_LostCapture">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -96,12 +101,17 @@
                                 <tasks:UnclippedButton.LayoutTransform>
                                     <ScaleTransform ScaleX="0" />
                                 </tasks:UnclippedButton.LayoutTransform>
-                                <tasks:UnclippedGrid Width="{DynamicResource TaskTileWidth}" Height="{DynamicResource TaskTileHeight}">
+                                <tasks:UnclippedGrid x:Name="Face" Width="{DynamicResource TaskTileWidth}" Height="{DynamicResource TaskTileHeight}">
                                     <!-- The tile an app in front stands on, in the app's own colour; it sits under the icon. -->
                                     <Border x:Name="Tile" Margin="{DynamicResource TileInset}" CornerRadius="{StaticResource TileRadius}"
                                             Background="{Binding TileBrush}" Opacity="0" IsHitTestVisible="False" />
                                     <Border x:Name="Flash" Margin="{DynamicResource TileInset}" CornerRadius="{StaticResource TileRadius}"
                                             Background="{DynamicResource FlashFill}" Visibility="Collapsed" IsHitTestVisible="False" />
+                                    <!-- Another icon is held over this one: let go and they become a group. -->
+                                    <Border x:Name="DropPlate" Margin="{DynamicResource TileInset}" CornerRadius="{StaticResource TileRadius}" Opacity="0"
+                                            Background="{DynamicResource PressFill}" BorderBrush="{DynamicResource Accent}" BorderThickness="1.5" IsHitTestVisible="False" />
+                                    <!-- A divider is this line; a spacer is nothing at all. -->
+                                    <Rectangle x:Name="Line" Width="1" Height="22" Fill="{DynamicResource Faint}" Visibility="Collapsed" IsHitTestVisible="False" />
                                     <!-- Gives when pressed. Separate again, since the hop and magnification move the parts inside. -->
                                     <tasks:UnclippedGrid theme:Motion.Springs="True">
                                     <!-- Moves for the hop when an app is started. Separate from IconBox, whose transform magnification owns. -->
@@ -209,6 +219,29 @@
                                 <DataTrigger Binding="{Binding IsFlashing}" Value="True">
                                     <Setter TargetName="Pill" Property="Background" Value="{DynamicResource FlashAccent}" />
                                     <Setter TargetName="Flash" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="DropPlate" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="DropPlate" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsGap}" Value="True">
+                                    <Setter TargetName="Face" Property="Width" Value="{StaticResource GapWidth}" />
+                                    <Setter TargetName="IconBox" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDivider}" Value="True">
+                                    <Setter TargetName="Line" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                                 <!-- Pinned but not open: just the icon. -->
                                 <DataTrigger Binding="{Binding IsRunning}" Value="False">
@@ -356,7 +389,7 @@
                 </Grid>
             </Popup>
 
-            <!-- A folder stack's files, fanned out over its icon. -->
+            <!-- A folder stack's files as a grid, for a stack set to show one. -->
             <Popup x:Name="StackFlyout" StaysOpen="False" AllowsTransparency="True"
                    Closed="StackFlyout_Closed">
                 <Grid>

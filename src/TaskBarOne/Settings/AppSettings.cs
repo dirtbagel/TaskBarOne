@@ -49,8 +49,17 @@ public sealed record MonitorOptions(string Id, bool AutoHide, bool OverWindows);
 /// <summary>How a folder stack orders its files: newest first (as a Downloads stack wants), or by name.</summary>
 public enum StackSort { Newest, Name }
 
-/// <summary>A folder pinned to the bar after the apps. Clicking it fans out the folder's files.</summary>
-public sealed record FolderStack(string Path, StackSort Sort = StackSort.Newest);
+/// <summary>How a folder stack opens: a fan swinging out of its icon, or a grid with room for more files.</summary>
+public enum StackView { Fan, Grid }
+
+/// <summary>A folder pinned to the bar after the apps. Clicking it opens out the folder's files.</summary>
+public sealed record FolderStack(string Path, StackSort Sort = StackSort.Newest, StackView View = StackView.Fan);
+
+/// <summary>What an app's window does as it opens, on top of Windows' own fade.</summary>
+public enum WindowOpening { Windows, Rise, Drop, Glide, Spring }
+
+/// <summary>What a window does when it's switched to.</summary>
+public enum WindowFocus { Windows, Settle, Pop }
 
 /// <summary>User settings, saved to settings.json on every change and applied live.</summary>
 public sealed class AppSettings : INotifyPropertyChanged
@@ -94,6 +103,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     private bool _matchPhysicalSize = true;
     private List<FolderStack> _stacks = [];
     private bool _autoUpdate = true;
+    private WindowOpening _windowOpening = WindowOpening.Rise;
+    private WindowFocus _windowFocus = WindowFocus.Settle;
 
     public LayoutOption Layout { get => _layout; set => Set(ref _layout, value); }
     public PositionOption Position { get => _position; set => Set(ref _position, value); }
@@ -234,6 +245,10 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     /// <summary>Look for new versions and download them. Installing one always waits for a click.</summary>
     public bool AutoUpdate { get => _autoUpdate; set => Set(ref _autoUpdate, value); }
+
+    /// <summary>How apps' windows arrive. "Windows" leaves them to Windows.</summary>
+    public WindowOpening WindowOpening { get => _windowOpening; set => Set(ref _windowOpening, value); }
+    public WindowFocus WindowFocus { get => _windowFocus; set => Set(ref _windowFocus, value); }
 
     /// <summary>Kept in Windows' Run key rather than the file, so it's always the truth.</summary>
     [JsonIgnore]

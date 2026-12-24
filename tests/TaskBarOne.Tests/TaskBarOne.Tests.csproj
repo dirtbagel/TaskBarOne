@@ -16,6 +16,11 @@
     <Compile Include="..\..\src\TaskBarOne\Pins\AppMatch.cs" Link="App\AppMatch.cs" />
     <Compile Include="..\..\src\TaskBarOne\Tasks\PixelGrid.cs" Link="App\PixelGrid.cs" />
     <Compile Include="..\..\src\TaskBarOne\Tasks\OverflowMath.cs" Link="App\OverflowMath.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Tasks\BarOrder.cs" Link="App\BarOrder.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Fan\FanMath.cs" Link="App\FanMath.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Status\AudioMatch.cs" Link="App\AudioMatch.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Display\MonitorMove.cs" Link="App\MonitorMove.cs" />
+    <Compile Include="..\..\src\TaskBarOne\WindowMotion\MotionPath.cs" Link="App\MotionPath.cs" />
     <Compile Include="..\..\src\TaskBarOne\Shell\JumpListName.cs" Link="App\JumpListName.cs" />
     <Compile Include="..\..\src\TaskBarOne\RestartRules.cs" Link="App\RestartRules.cs" />
     <Compile Include="..\..\src\TaskBarOne\Theme\Rgb.cs" Link="App\Rgb.cs" />

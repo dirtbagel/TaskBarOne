@@ -10,7 +10,8 @@ namespace TaskBarOne.Previews;
 
 /// <summary>
 /// Live previews of an app's windows, shown above its icon on hover, or its name if it isn't open. The previews are DWM thumbnails:
-/// the compositor draws each window's live content straight into this window, so it costs almost nothing.
+/// the compositor draws each window's live content straight into this window, so it costs almost nothing. What the cards do
+/// is in PreviewFlyout.Cards.cs.
 /// </summary>
 public partial class PreviewFlyout : Window
 {
@@ -24,6 +25,12 @@ public partial class PreviewFlyout : Window
     {
         InitializeComponent();
         SourceInitialized += (_, _) => SetUpWindow();
+        Closed += (_, _) =>
+        {
+            EndCardDrag(false);
+            EndPeek();
+        };
+        InitCards();
         Cards.LayoutUpdated += (_, _) => { if (IsVisible) UpdateThumbnails(); };
         SizeChanged += (_, _) => Reposition();
     }
@@ -56,12 +63,16 @@ public partial class PreviewFlyout : Window
             Show();
         }
         Reposition();
+        // Not only when the layout next changes: on a slow start that was after the pop-up had been empty for a while.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (IsVisible) UpdateThumbnails(); });
     }
 
     public void HideNow()
     {
         if (_item is not null) _item.PropertyChanged -= OnItemChanged;
         _item = null;
+        EndCardDrag(false);
+        EndPeek();
         ClearThumbnails();
         Cards.ItemsSource = null;
         Hide();
@@ -83,7 +94,7 @@ public partial class PreviewFlyout : Window
     private void LoadCards()
     {
         if (_item is null) return;
-        var windows = _item.Windows;
+        var windows = _item.IsFolder ? [] : _item.Windows; // a group's windows are in its fan
         NameText.Text = _item.AppName;
         NameText.Visibility = windows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Cards.Visibility = windows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -96,6 +107,8 @@ public partial class PreviewFlyout : Window
             return;
         }
 
+        EndCardDrag(false);
+        EndPeek();
         ClearThumbnails();
         Cards.ItemsSource = windows.Select(w => new PreviewCard(w, _item.Icon)).ToList();
     }
@@ -179,24 +192,6 @@ public partial class PreviewFlyout : Window
             if (child is Border { Name: "ThumbHost" } host) yield return host;
             foreach (var nested in FindHosts(child)) yield return nested;
         }
-    }
-
-    // ---- Card actions ----
-
-    private static ApplicationWindow? WindowOf(object sender) =>
-        ((sender as FrameworkElement)?.DataContext as PreviewCard)?.Window;
-
-    private void Card_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (WindowOf(sender) is not { } window) return;
-        window.BringToFront();
-        HideNow();
-    }
-
-    private void Close_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        WindowOf(sender)?.Close();
     }
 
     // ---- Window chrome: a non-activating tool window with Windows 11 rounded corners ----

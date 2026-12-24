@@ -4,10 +4,15 @@ namespace TaskBarOne.Tasks;
 internal static class OverflowMath
 {
     /// <param name="room">The width there is for app icons.</param>
+    /// <param name="widths">Each icon's width, dividers and spacers included.</param>
+    /// <param name="button">The width of the "more" button.</param>
     /// <returns>All of them if they fit; otherwise as many as leave room for the "more" button, and at least one.</returns>
-    public static int Fitting(double room, double tile, int count)
+    public static int Fitting(double room, IReadOnlyList<double> widths, double button)
     {
-        if (count * tile <= room) return count;
-        return Math.Clamp((int)Math.Floor((room - tile) / tile), Math.Min(1, count), Math.Max(count - 1, 0));
+        if (widths.Sum() <= room) return widths.Count;
+        double used = button;
+        int fit = 0;
+        while (fit < widths.Count - 1 && used + widths[fit] <= room) used += widths[fit++];
+        return Math.Max(fit, Math.Min(1, widths.Count));
     }
 }

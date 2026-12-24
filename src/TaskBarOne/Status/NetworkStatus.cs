@@ -47,7 +47,7 @@ public sealed class NetworkStatus : INotifyPropertyChanged, IDisposable
     // Raised on a background thread.
     private void OnNetworkStatusChanged(object sender) => _dispatcher.BeginInvoke(Refresh);
 
-    private void Refresh()
+    public void Refresh()
     {
         try
         {

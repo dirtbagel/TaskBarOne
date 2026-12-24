@@ -21,7 +21,9 @@
         <ItemsControl.ItemTemplate>
             <DataTemplate>
                 <Border x:Name="Card" Style="{StaticResource HoverTile}" Padding="8,6,8,8" Margin="2"
-                        Cursor="Hand" MouseLeftButtonUp="Card_Click">
+                        Cursor="Hand" MouseEnter="Card_Enter" MouseLeave="Card_Leave"
+                        MouseLeftButtonDown="Card_Press" MouseMove="Card_Move" MouseLeftButtonUp="Card_Click"
+                        MouseUp="Card_MouseUp" LostMouseCapture="Card_LostCapture">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,6" LastChildFill="True">
                             <Button DockPanel.Dock="Right" x:Name="CloseButton" Style="{StaticResource BarButton}"

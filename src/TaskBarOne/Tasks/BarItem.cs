@@ -12,6 +12,8 @@ namespace TaskBarOne.Tasks;
 /// <summary>
 /// A <see cref="TaskGroup"/> as one bar sees it. When a bar shows only its own monitor's apps,
 /// indicators, tooltips and clicks consider just the windows on that monitor.
+/// It can also stand for an app group (several apps behind one icon, with a BarItem for each inside), or for a divider or
+/// spacer, which is a pin that isn't an app.
 /// </summary>
 public sealed class BarItem : INotifyPropertyChanged
 {
@@ -25,16 +27,84 @@ public sealed class BarItem : INotifyPropertyChanged
         group.PropertyChanged += OnGroupChanged;
     }
 
-    public TaskGroup Group { get; }
+    /// <summary>An app group.</summary>
+    public BarItem(string folder, Func<string> name)
+    {
+        FolderId = folder;
+        _folderName = name;
+        _isOnThisBar = _ => true;
+        Group = null!; // until it has members, which is at once
+    }
+
+    /// <summary>The app; for an app group, its first.</summary>
+    public TaskGroup Group { get; private set; }
+
+    /// <summary>All the apps behind this icon.</summary>
+    public IReadOnlyList<TaskGroup> Groups => IsFolder ? Members.Select(m => m.Group).ToList() : [Group];
 
     /// <summary>This bar's windows of the app.</summary>
-    public List<ApplicationWindow> Windows => Group.Windows.Where(_isOnThisBar).ToList();
+    public List<ApplicationWindow> Windows => IsFolder ? Members.SelectMany(m => m.Windows).ToList() : Group.Windows.Where(_isOnThisBar).ToList();
 
-    public ImageSource? Icon => Group.Icon;
-    public string AppName => Group.AppName;
+    public ImageSource? Icon => IsFolder ? FolderIcon() : Group.Icon;
+    public string AppName => IsFolder ? FolderName : Group.AppName;
     public bool IsPinned => Group.IsPinned;
     public bool IsRunning => Windows.Count > 0;
-    public bool HasManyWindows => Windows.Count > 1;
+    public bool HasManyWindows => !IsFolder && Windows.Count > 1;
+
+    // ---- App groups, dividers and spacers ----
+
+    private readonly Func<string>? _folderName;
+    private (ImageSource?[] From, bool Light, int Size, ImageSource Icon)? _folderIcon;
+
+    public string FolderId { get; } = "";
+    public bool IsFolder => FolderId.Length > 0;
+    public IReadOnlyList<BarItem> Members { get; private set; } = [];
+
+    // Without a name of its own, a group goes by what's in it.
+    private string FolderName => _folderName!() is { Length: > 0 } name ? name : string.Join(", ", Members.Select(m => m.AppName));
+
+    public void SetMembers(List<BarItem> members)
+    {
+        if (members.SequenceEqual(Members)) return;
+        foreach (var member in Members) member.PropertyChanged -= OnMemberChanged;
+        Members = members;
+        foreach (var member in Members) member.PropertyChanged += OnMemberChanged;
+        if (members.Count > 0) Group = members[0].Group;
+        Refresh();
+    }
+
+    private void OnMemberChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
+
+    // Asked for with every change to any of its apps, so it's only drawn again when a picture in it changed.
+    private ImageSource? FolderIcon()
+    {
+        var from = Members.Take(4).Select(m => m.Icon).ToArray();
+        int size = IconSizes.Current[0];
+        if (_folderIcon is { } known && known.Light == ThemeResources.IsLight && known.Size == size && known.From.SequenceEqual(from)) return known.Icon;
+        var icon = Tasks.FolderIcon.Draw(from, size);
+        _folderIcon = (from, ThemeResources.IsLight, size, icon);
+        return icon;
+    }
+
+    public bool IsDivider => !IsFolder && Group.Pin?.Kind == Pins.PinKind.Divider;
+    public bool IsSpacer => !IsFolder && Group.Pin?.Kind == Pins.PinKind.Spacer;
+
+    /// <summary>A divider or spacer: nothing to open, point at or count.</summary>
+    public bool IsGap => IsDivider || IsSpacer;
+
+    private bool _isDropTarget;
+
+    /// <summary>An icon is being held over this one, to be put behind it.</summary>
+    public bool IsDropTarget
+    {
+        get => _isDropTarget;
+        set
+        {
+            if (_isDropTarget == value) return;
+            _isDropTarget = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDropTarget)));
+        }
+    }
     public bool IsActive => Windows.Any(w => w.State == WindowState.Active);
     public bool IsFlashing => Windows.Any(w => w.State == WindowState.Flashing);
 
@@ -75,7 +145,8 @@ public sealed class BarItem : INotifyPropertyChanged
     {
         get
         {
-            var icon = Icon;
+            // A group's own picture is a mix; the app in use in it says more.
+            var icon = IsFolder ? (Members.FirstOrDefault(m => m.IsActive) ?? Members.FirstOrDefault(m => m.IsRunning))?.Icon : Icon;
             if (_colours is { } known && known.Icon == icon && known.Light == ThemeResources.IsLight) return known;
 
             var accent = ((SolidColorBrush)System.Windows.Application.Current.Resources["Accent"]).Color;
@@ -98,7 +169,7 @@ public sealed class BarItem : INotifyPropertyChanged
     private DispatcherTimer? _launchGivesUp;
 
     /// <summary>Started from here, and its window hasn't appeared yet.</summary>
-    public bool IsLaunching => _isLaunching;
+    public bool IsLaunching => _isLaunching || IsFolder && Members.Any(m => m.IsLaunching);
 
     /// <summary>The bar has no room for it; it's in the overflow pop-up.</summary>
     public bool IsTucked
@@ -132,6 +203,7 @@ public sealed class BarItem : INotifyPropertyChanged
     /// <summary>Opens a new window of the app, showing that it's on its way if it's the first.</summary>
     public void Launch()
     {
+        if (IsFolder || IsGap) return;
         if (!IsRunning) NoteLaunch();
         Group.LaunchNew();
     }
@@ -140,7 +212,7 @@ public sealed class BarItem : INotifyPropertyChanged
     public void Step(int by)
     {
         var windows = Windows;
-        if (windows.Count == 0) return;
+        if (windows.Count == 0 || IsFolder) return;
         int at = windows.FindIndex(w => w.State == WindowState.Active);
         if (at < 0) windows.OrderByDescending(Group.LastActivated).First().BringToFront();
         else if (windows.Count > 1) windows[(at + by + windows.Count) % windows.Count].BringToFront();
@@ -164,7 +236,8 @@ public sealed class BarItem : INotifyPropertyChanged
 
     public void Detach()
     {
-        Group.PropertyChanged -= OnGroupChanged;
+        if (!IsFolder) Group.PropertyChanged -= OnGroupChanged;
+        foreach (var member in Members) member.PropertyChanged -= OnMemberChanged;
         _launchGivesUp?.Stop();
     }
 
@@ -183,6 +256,7 @@ public sealed class BarItem : INotifyPropertyChanged
     /// </summary>
     public void Activate()
     {
+        if (IsFolder || IsGap) return; // the bar opens a group
         var active = _activeAtPress;
         _activeAtPress = null;
 
