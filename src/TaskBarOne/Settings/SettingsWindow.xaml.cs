@@ -1,7 +1,5 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using ManagedShell.AppBar;
 
 namespace TaskBarOne.Settings;
@@ -31,22 +29,16 @@ public partial class SettingsWindow : Window
     private SettingsWindow()
     {
         InitializeComponent();
-        SourceInitialized += (_, _) => UseDarkTitleBar();
+        WindowLook.Follow(this);
         // Never taller than the smallest screen has room for, so it fits whichever one it opens on or is dragged to.
-        MaxHeight = AppBarScreen.FromAllScreens()
+        double room = AppBarScreen.FromAllScreens()
             .Select(s => s.WorkingArea.Height / Display.MonitorMetrics.DpiScale(s.HMonitor)).DefaultIfEmpty(double.PositiveInfinity).Min();
+        Height = Math.Min(Height, room);
 
         (_settings.Layout == LayoutOption.Dock ? LayoutDock : LayoutBar).IsChecked = true;
         (_settings.Position == PositionOption.Top ? PositionTop : PositionBottom).IsChecked = true;
         UpdateDockCard();
-        (_settings.BarStyle switch
-        {
-            BarStyleOption.Glass => StyleGlass,
-            BarStyleOption.Frosted => StyleFrosted,
-            _ => StyleSolid,
-        }).IsChecked = true;
-        InitTint();
-        BarOpacity.Value = _settings.CurrentStyleOpacity;
+        ShowLook();
         BarSize.Minimum = AppSettings.MinBarSize;
         BarSize.Maximum = AppSettings.MaxBarSize;
         BarSize.Value = _settings.BarSize;
@@ -56,7 +48,12 @@ public partial class SettingsWindow : Window
         Magnify.IsChecked = _settings.Magnify;
         MagnifyAmount.Value = _settings.MagnifyAmount;
         (_settings.Indicator == IndicatorOption.Dot ? MarkerDot : MarkerPill).IsChecked = true;
-        (_settings.Highlight == HighlightOption.WindowsAccent ? HighlightAccent : HighlightBlue).IsChecked = true;
+        (_settings.Highlight switch
+        {
+            HighlightOption.WindowsAccent => HighlightAccent,
+            HighlightOption.Blue => HighlightBlue,
+            _ => HighlightApp,
+        }).IsChecked = true;
 
         // Dragging the bar's edge changes the size while this window is open.
         _settings.PropertyChanged += OnSettingChanged;
@@ -97,6 +94,7 @@ public partial class SettingsWindow : Window
         PingHost.Text = _settings.PingHost;
         BuildWidgetList();
         InitUpdates();
+        BuildIgnoredList();
 
         Tabs[_lastTab].IsChecked = true;
         _loading = false;
@@ -105,16 +103,17 @@ public partial class SettingsWindow : Window
     // Reopening settings returns to the page last used.
     private static int _lastTab;
 
-    private RadioButton[] Tabs => [TabAppearance, TabDock, TabAutoHide, TabWidgets, TabDisplays, TabGeneral];
-    private StackPanel[] Pages => [AppearancePage, DockPage, AutoHidePage, WidgetsPage, DisplaysPage, GeneralPage];
+    private RadioButton[] Tabs => [TabLook, TabBar, TabAutoHide, TabWidgets, TabDisplays, TabGeneral];
+    private StackPanel[] Pages => [LookPage, BarPage, AutoHidePage, WidgetsPage, DisplaysPage, GeneralPage];
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
         _lastTab = Array.IndexOf(Tabs, sender);
         var pages = Pages;
         for (int i = 0; i < pages.Length; i++)
-            pages[i].Visibility = i == _lastTab ? Visibility.Visible : Visibility.Hidden;
+            pages[i].Visibility = i == _lastTab ? Visibility.Visible : Visibility.Collapsed;
         PageScroll.ScrollToTop();
+        if (!_loading) Theme.Motion.Rise(pages[_lastTab], 8);
     }
 
     private void Position_Checked(object sender, RoutedEventArgs e)
@@ -134,9 +133,7 @@ public partial class SettingsWindow : Window
     private void UpdateDockCard()
     {
         DockCard.IsEnabled = _settings.Layout == LayoutOption.Dock;
-        DockCard.Opacity = DockCard.IsEnabled ? 1 : 0.45;
         OverWindowsCard.IsEnabled = DockCard.IsEnabled;
-        OverWindowsCard.Opacity = DockCard.Opacity;
     }
 
     private void BarStyle_Checked(object sender, RoutedEventArgs e)
@@ -145,11 +142,6 @@ public partial class SettingsWindow : Window
         _settings.BarStyle = sender == StyleGlass ? BarStyleOption.Glass
             : sender == StyleFrosted ? BarStyleOption.Frosted
             : BarStyleOption.Solid;
-
-        // Each style keeps its own opacity; show this one's without writing it back.
-        _loading = true;
-        BarOpacity.Value = _settings.CurrentStyleOpacity;
-        _loading = false;
     }
 
     private void BarOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -158,12 +150,54 @@ public partial class SettingsWindow : Window
         _settings.CurrentStyleOpacity = Math.Round(e.NewValue, 2);
     }
 
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.Theme = sender == ThemeLight ? ThemeOption.Light : sender == ThemeWindows ? ThemeOption.Windows : ThemeOption.Dark;
+    }
+
+    // These also change from outside this page: a whole look at once, or dragging the bar's edge.
     private void OnSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(AppSettings.BarSize) || BarSize.Value == _settings.BarSize) return;
+        switch (e.PropertyName)
+        {
+            case nameof(AppSettings.BarSize):
+            case nameof(AppSettings.Theme):
+            case nameof(AppSettings.BarStyle):
+            case nameof(AppSettings.TintColor):
+            case nameof(AppSettings.LightTintColor):
+            case nameof(AppSettings.SolidOpacity):
+            case nameof(AppSettings.GlassOpacity):
+            case nameof(AppSettings.FrostedOpacity):
+                ShowLook();
+                break;
+            case nameof(AppSettings.IgnoredPlayers):
+                BuildIgnoredList();
+                break;
+        }
+    }
+
+    /// <summary>Shows the look in use without writing anything back.</summary>
+    private void ShowLook()
+    {
+        bool loading = _loading;
         _loading = true;
-        BarSize.Value = _settings.BarSize;
-        _loading = false;
+        (_settings.Theme switch
+        {
+            ThemeOption.Light => ThemeLight,
+            ThemeOption.Windows => ThemeWindows,
+            _ => ThemeDark,
+        }).IsChecked = true;
+        (_settings.BarStyle switch
+        {
+            BarStyleOption.Glass => StyleGlass,
+            BarStyleOption.Frosted => StyleFrosted,
+            _ => StyleSolid,
+        }).IsChecked = true;
+        BarOpacity.Value = _settings.CurrentStyleOpacity; // each style keeps its own
+        if (!loading) BarSize.Value = _settings.BarSize;
+        ShowTint();
+        _loading = loading;
     }
 
     private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -185,7 +219,8 @@ public partial class SettingsWindow : Window
     private void Highlight_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        _settings.Highlight = sender == HighlightAccent ? HighlightOption.WindowsAccent : HighlightOption.Blue;
+        _settings.Highlight = sender == HighlightAccent ? HighlightOption.WindowsAccent
+            : sender == HighlightBlue ? HighlightOption.Blue : HighlightOption.AppColour;
     }
 
     private void Anim_Checked(object sender, RoutedEventArgs e)
@@ -236,15 +271,4 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.AppsOnTaskbars = sender == AppsWhereOpen ? AppsOnTaskbarsOption.WhereOpen : AppsOnTaskbarsOption.AllTaskbars;
     }
-
-    private void UseDarkTitleBar()
-    {
-        int on = 1;
-        DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, sizeof(int));
-    }
-
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }

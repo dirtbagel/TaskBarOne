@@ -1,0 +1,61 @@
+<Window x:Class="TaskBarOne.Settings.WelcomeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:TaskBarOne.Settings"
+        Title="TaskBarOne"
+        Icon="/TaskBarOne.ico"
+        Width="620" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource BarText}"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        FontSize="13">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Settings/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Margin="28,14,28,24">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0" LastChildFill="False">
+            <Button Content="All settings" Style="{StaticResource PushButton}" Click="Settings_Click" />
+            <Button x:Name="Done" DockPanel.Dock="Right" Content="Done" IsDefault="True" IsCancel="True" MinWidth="96" Style="{StaticResource MainButton}" Click="Done_Click" />
+        </DockPanel>
+        <!-- Scrolls only on a screen too small for all of it. -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-16,0">
+            <StackPanel Margin="0,0,16,0">
+                <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" Margin="2,0,0,4" />
+                <TextBlock x:Name="Intro" Style="{StaticResource Note}" FontSize="13" Margin="2,0,0,18" />
+                <s:LookGallery />
+                <Border Style="{StaticResource CardBox}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <s:SettingRow Title="Style" Hint="A bar fills the edge; a dock floats">
+                            <Border Style="{StaticResource Segments}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="LayoutBar" GroupName="Layout" Content="Bar" Style="{StaticResource Segment}" Click="Layout_Click" />
+                                    <RadioButton x:Name="LayoutDock" GroupName="Layout" Content="Dock" Style="{StaticResource Segment}" Click="Layout_Click" />
+                                </StackPanel>
+                            </Border>
+                        </s:SettingRow>
+                        <s:SettingRow Title="Position">
+                            <Border Style="{StaticResource Segments}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="PositionBottom" GroupName="Position" Content="Bottom" Style="{StaticResource Segment}" Click="Position_Click" />
+                                    <RadioButton x:Name="PositionTop" GroupName="Position" Content="Top" Style="{StaticResource Segment}" Click="Position_Click" />
+                                </StackPanel>
+                            </Border>
+                        </s:SettingRow>
+                        <s:SettingRow x:Name="StartRow" Title="Start with Windows" Hint="Open TaskBarOne when you sign in">
+                            <CheckBox x:Name="StartWithWindows" Style="{StaticResource Toggle}" Click="Start_Click" />
+                        </s:SettingRow>
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Note}" Margin="2,14,0,0"
+                           Text="Right-click an empty part of the taskbar for settings, or to quit and have Windows' own taskbar back." />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

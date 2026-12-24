@@ -9,13 +9,12 @@ public partial class SettingsWindow
 {
     private void InitUpdates()
     {
-        VersionText.Text = $"TaskBarOne {Edition.Version.ToString(3)}";
+        VersionRow.Title = $"TaskBarOne {Edition.Version.ToString(3)}";
         AutoUpdate.IsChecked = _settings.AutoUpdate;
         if (App.Updates is not { } updates)
         {
-            UpdateStatus.Text = "A test copy doesn't update itself";
+            VersionRow.Hint = "A test copy doesn't update itself";
             UpdatesCard.IsEnabled = false;
-            UpdatesCard.Opacity = 0.45;
             UpdateAction.Content = "Check now";
             return;
         }
@@ -31,7 +30,7 @@ public partial class SettingsWindow
 
     private void ShowUpdate(Updater updates)
     {
-        UpdateStatus.Text = updates.State switch
+        VersionRow.Hint = updates.State switch
         {
             UpdateState.Checking => "Looking for a newer version…",
             UpdateState.UpToDate => "You have the latest version",
@@ -41,11 +40,10 @@ public partial class SettingsWindow
             UpdateState.Failed => updates.Problem,
             _ => "",
         };
-        UpdateStatus.Visibility = UpdateStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateAction.Content = updates.State == UpdateState.Ready ? "Install" : "Check now";
+        UpdateAction.Style = (Style)FindResource(updates.State == UpdateState.Ready ? "MainButton" : "PushButton");
         bool busy = updates.State is UpdateState.Checking or UpdateState.Downloading or UpdateState.Installing;
         UpdateAction.IsEnabled = !busy;
-        UpdateAction.Opacity = busy ? 0.45 : 1;
     }
 
     private async void UpdateAction_Click(object sender, RoutedEventArgs e)

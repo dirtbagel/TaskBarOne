@@ -161,6 +161,7 @@ public partial class App : Application
         }
         InitUpdates();
         _started = true;
+        WelcomeWindow.ShowOnce();
     }
 
     private WinNumberKeys? _winKeys;
@@ -320,8 +321,17 @@ public partial class App : Application
     private static string ScreenSignature() => string.Join("|", AppBarScreen.FromAllScreens()
         .Select(s => $"{MonitorMetrics.StableId(s.DeviceName)}:{s.Bounds}:{s.Primary}:{MonitorMetrics.DpiScale(s.HMonitor)}"));
 
+    /// <summary>Closes, does something while nothing is running (such as replacing the settings), and starts again.</summary>
+    internal void RestartWith(Action meanwhile)
+    {
+        _beforeExit = meanwhile;
+        Quit(Program.StartAgain);
+    }
+
+    private Action? _beforeExit;
+
     /// <summary>Closes the bars and gives Windows its taskbar back.</summary>
-    public void Quit()
+    public void Quit(int exitCode = 0)
     {
         if (_shuttingDown) return;
         _shuttingDown = true;
@@ -356,8 +366,9 @@ public partial class App : Application
             Log.Error("Error while shutting down", ex);
         }
 
+        _beforeExit?.Invoke();
         _singleInstance?.ReleaseMutex();
-        Shutdown();
+        Shutdown(exitCode);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

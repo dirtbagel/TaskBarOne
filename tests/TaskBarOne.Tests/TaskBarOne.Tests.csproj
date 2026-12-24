@@ -17,6 +17,7 @@
     <Compile Include="..\..\src\TaskBarOne\Tasks\PixelGrid.cs" Link="App\PixelGrid.cs" />
     <Compile Include="..\..\src\TaskBarOne\Tasks\OverflowMath.cs" Link="App\OverflowMath.cs" />
     <Compile Include="..\..\src\TaskBarOne\Shell\JumpListName.cs" Link="App\JumpListName.cs" />
+    <Compile Include="..\..\src\TaskBarOne\RestartRules.cs" Link="App\RestartRules.cs" />
     <Compile Include="..\..\src\TaskBarOne\Theme\Rgb.cs" Link="App\Rgb.cs" />
     <Compile Include="..\..\src\TaskBarOne\Theme\AppColour.cs" Link="App\AppColour.cs" />
     <Compile Include="..\..\src\TaskBarOne\Theme\Palette.cs" Link="App\Palette.cs" />

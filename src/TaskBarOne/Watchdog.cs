@@ -5,24 +5,26 @@ namespace TaskBarOne;
 
 /// <summary>
 /// A tiny second process that waits for the taskbar process to end, then brings the stock
-/// Windows taskbar back. A clean exit already restores it; this covers crashes and Task Manager kills.
+/// Windows taskbar back. A clean exit already restores it; this covers crashes and Task Manager kills. After a crash
+/// it also has TaskBarOne started again, but not over and over.
 /// </summary>
 internal static class Watchdog
 {
-    public static int Run(int pid, int originalState)
+    /// <summary>Waits, tidies up, and says whether the app should be started again.</summary>
+    public static bool Run(int pid, int originalState, int restarts)
     {
-        try
+        var watch = Stopwatch.StartNew();
+        uint exitCode = 0;
+        IntPtr process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process != IntPtr.Zero)
         {
-            using var parent = Process.GetProcessById(pid);
-            parent.WaitForExit();
-        }
-        catch (ArgumentException)
-        {
-            // Already gone.
+            WaitForSingleObject(process, INFINITE);
+            GetExitCodeProcess(process, out exitCode);
+            CloseHandle(process);
         }
 
         RestoreStockTaskbar(originalState);
-        return 0;
+        return RestartRules.ShouldStartAgain(exitCode, watch.Elapsed, restarts);
     }
 
     public static void RestoreStockTaskbar(int originalState)
@@ -42,6 +44,20 @@ internal static class Watchdog
             return true;
         }, IntPtr.Zero);
     }
+
+    private const uint SYNCHRONIZE = 0x00100000, PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, INFINITE = uint.MaxValue;
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private const int SW_SHOW = 5;
     private const uint ABM_SETSTATE = 0x0000000A;
