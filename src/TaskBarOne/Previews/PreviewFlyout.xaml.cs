@@ -97,7 +97,7 @@ public partial class PreviewFlyout : Window
         }
 
         ClearThumbnails();
-        Cards.ItemsSource = windows.Select(w => new PreviewCard(w, item.Icon)).ToList();
+        Cards.ItemsSource = windows.Select(w => new PreviewCard(w, _item.Icon)).ToList();
     }
 
     // ---- Placement: centred above the icon, kept on the icon's monitor ----
