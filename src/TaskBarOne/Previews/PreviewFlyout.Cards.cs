@@ -1,9 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
+using System.Windows.Interop;
 using System.Windows.Threading;
-using ManagedShell.Common.Helpers;
 using ManagedShell.WindowsTasks;
 using TaskBarOne.Display;
 using TaskBarOne.WindowMotion;
@@ -16,7 +15,8 @@ public partial class PreviewFlyout
 {
     private readonly DispatcherTimer _peekDelay = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly DispatcherTimer _peekEnd = new() { Interval = TimeSpan.FromMilliseconds(80) };
-    private ApplicationWindow? _peekNext, _peeking;
+    private ApplicationWindow? _peekNext;
+    private WindowPeek? _peek;
 
     private void InitCards()
     {
@@ -39,7 +39,7 @@ public partial class PreviewFlyout
         _peekEnd.Stop();
         _peekNext = window;
         // Once one is shown, the next follows the cursor without another wait.
-        if (_peeking is not null) Peek(window);
+        if (_peek is not null) Peek(window);
         else
         {
             _peekDelay.Stop();
@@ -52,14 +52,17 @@ public partial class PreviewFlyout
     {
         _peekDelay.Stop();
         _peekNext = null;
-        if (_peeking is not null) _peekEnd.Start();
+        if (_peek is not null) _peekEnd.Start();
     }
 
     private void Peek(ApplicationWindow window)
     {
-        if (_peeking == window || !IsVisible) return;
-        _peeking = window;
-        WindowHelper.PeekWindow(true, window.Handle, _hwnd);
+        if (_peek?.Window == window.Handle || !IsVisible) return;
+        var before = _peek;
+        // Below the bar, so also below this.
+        IntPtr bar = _anchor is not null && PresentationSource.FromVisual(_anchor) is HwndSource source ? source.Handle : _hwnd;
+        _peek = WindowPeek.At(window.Handle, bar);
+        before?.Leave();
     }
 
     private void EndPeek()
@@ -67,9 +70,8 @@ public partial class PreviewFlyout
         _peekDelay.Stop();
         _peekEnd.Stop();
         _peekNext = null;
-        if (_peeking is null) return;
-        _peeking = null;
-        WindowHelper.PeekWindow(false, IntPtr.Zero, IntPtr.Zero);
+        _peek?.Leave();
+        _peek = null;
     }
 
     // ---- Clicks ----
@@ -166,10 +168,9 @@ public partial class PreviewFlyout
         bool lands = monitor != WindowMover.MonitorOf(drag.Window.Handle);
         double scale = MonitorMetrics.DpiScale(monitor) * (lands ? 1.2 : 1);
         var (w, h) = drag.Copy.Size;
-        if (w <= 0 || h <= 0) return;
         double fit = Math.Min(CopyWidth * scale / w, CopyHeight * scale / h);
         int width = (int)(w * fit), height = (int)(h * fit);
-        drag.Copy.Place(at.X - width / 2, at.Y - height / 2, width, height, (0, 0, w, h), HWND_TOPMOST, lands ? (byte)255 : (byte)205);
+        drag.Copy.Place(at.X - width / 2, at.Y - height / 2, width, height, HWND_TOPMOST, lands ? (byte)255 : (byte)205);
     }
 
     private void Card_LostCapture(object sender, MouseEventArgs e)

@@ -63,6 +63,8 @@ public partial class PreviewFlyout : Window
             Show();
         }
         Reposition();
+        // Not only when the layout next changes: on a slow start that was after the pop-up had been empty for a while.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (IsVisible) UpdateThumbnails(); });
     }
 
     public void HideNow()

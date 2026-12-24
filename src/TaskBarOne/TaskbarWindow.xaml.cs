@@ -80,7 +80,6 @@ public partial class TaskbarWindow : AppBarWindow
         {
             HookWindowMessages();
             SizeTopEdge();
-            Shell.WindowChrome.StayInPeek(Handle);
         };
         DpiChanged += (_, _) => SizeTopEdge();
         Closed += (_, _) =>

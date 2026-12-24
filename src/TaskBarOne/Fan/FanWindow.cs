@@ -260,13 +260,13 @@ internal sealed class FanWindow : Window
         if (on)
         {
             _lastFrame = null;
-            if (!_clock.IsRunning) _clock.Restart();
             CompositionTarget.Rendering += OnFrame;
         }
         else CompositionTarget.Rendering -= OnFrame;
     }
 
     private TimeSpan? _lastFrame;
+    private int _framesBefore;
 
     private void OnFrame(object? sender, EventArgs e)
     {
@@ -274,6 +274,9 @@ internal sealed class FanWindow : Window
         if (_lastFrame == now) return; // Rendering can fire more than once per frame
         double ms = _lastFrame is { } last ? Math.Min((now - last).TotalMilliseconds, 50) : 16;
         _lastFrame = now;
+        // Time starts with the second frame. Drawing the first, with every name and icon in it, can take long enough to miss
+        // half of the opening.
+        if (!_clock.IsRunning && ++_framesBefore >= 2) _clock.Restart();
         double ease = 1 - Math.Exp(-ms / 40);
 
         bool busy = false;

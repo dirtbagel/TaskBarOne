@@ -33,7 +33,13 @@ internal sealed class LiveCopy : IDisposable
         DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, ref still, sizeof(int));
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corners, sizeof(int));
         SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-        if (DwmRegisterThumbnail(hwnd, source, out IntPtr thumbnail) == 0) return new LiveCopy(hwnd, thumbnail);
+        if (DwmRegisterThumbnail(hwnd, source, out IntPtr thumbnail) == 0)
+        {
+            var copy = new LiveCopy(hwnd, thumbnail);
+            if (copy.Size is { Width: > 0, Height: > 0 }) return copy;
+            copy.Dispose();
+            return null;
+        }
         DestroyWindow(hwnd);
         return null;
     }
@@ -42,11 +48,17 @@ internal sealed class LiveCopy : IDisposable
     /// <param name="after">The window it goes right below, or -1 for on top of everything.</param>
     public void Place(int x, int y, int width, int height, (int Left, int Top, int Right, int Bottom) part, IntPtr after, byte alpha = 255)
     {
+        // Windows can be asked for a part, but counts it from the window's clear resizing border while leaving that out of
+        // the size it gives. So the whole picture is asked for, larger than this window, which cuts off the rest.
+        double across = (double)width / (part.Right - part.Left), down = (double)height / (part.Bottom - part.Top);
         var props = new THUMBNAIL_PROPERTIES
         {
-            dwFlags = 0x1 | 0x2 | 0x4 | 0x8, // where, which part, opacity, visible
-            rcDestination = new RECT { Right = width, Bottom = height },
-            rcSource = new RECT { Left = part.Left, Top = part.Top, Right = part.Right, Bottom = part.Bottom },
+            dwFlags = 0x1 | 0x4 | 0x8, // where, opacity, visible
+            rcDestination = new RECT
+            {
+                Left = (int)Math.Round(-part.Left * across), Top = (int)Math.Round(-part.Top * down),
+                Right = (int)Math.Round((Size.Width - part.Left) * across), Bottom = (int)Math.Round((Size.Height - part.Top) * down),
+            },
             opacity = 255,
             fVisible = true,
         };
@@ -55,6 +67,9 @@ internal sealed class LiveCopy : IDisposable
         SetWindowPos(_hwnd, after, x, y, width, height, SWP_NOACTIVATE | (_visible ? SWP_NOZORDER : SWP_SHOWWINDOW));
         _visible = true;
     }
+
+    /// <summary>The whole picture.</summary>
+    public void Place(int x, int y, int width, int height, IntPtr after, byte alpha = 255) => Place(x, y, width, height, (0, 0, Size.Width, Size.Height), after, alpha);
 
     private byte _alpha = 255;
 

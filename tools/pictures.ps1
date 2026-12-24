@@ -186,12 +186,17 @@ On 'Chrome'; Click; Start-Sleep 1
 # 4. Previews: name, cards, peek, close with the middle button.
 Start-Process notepad; Start-Sleep 3
 On 'Notepad'; Start-Sleep 1; Shot 'previews'
-if ($r = Find 'Notepad') { Point ([int]($r.X + $r.Width / 2 - 110)) ($tall - 150); Start-Sleep 2; Shot 'peek' }
+if ($r = Find 'Notepad') { Point ([int]($r.X + $r.Width / 2 - 110)) ($tall - 150); Start-Sleep -Milliseconds 520; Shot 'peek-fading'; Start-Sleep 1; Shot 'peek'; Point 60 120; Start-Sleep 1; Shot 'peek-gone'; On 'Notepad'; Start-Sleep 1; Point ([int]($r.X + $r.Width / 2 - 110)) ($tall - 150); Start-Sleep 1 }
 $before = @(Get-Process notepad).Count
 foreach ($x in 0x20, 0x40) { [Native]::mouse_event($x, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
 Start-Sleep 2; "note: middle click on a preview, notepads $before -> $(@(Get-Process notepad -ErrorAction SilentlyContinue).Count)"; Shot 'after-middle'
 Away
 
+# A maximised window: opening, switching to it, peeking at one while minimised.
+Away; $m = Start-Process mspaint -PassThru -WindowStyle Maximized; Start-Sleep 5; On 'Chrome'; Click; Start-Sleep 1
+On 'Paint'; Burst 'focus-maximised' 0 0 $screen.Width $tall 6 30 3 { Click }; Start-Sleep 1; On 'Chrome'; Click; Start-Sleep 1; On 'Chrome'; Click; Start-Sleep 1; Away; On 'Chrome'; Start-Sleep 1
+if ($r = Find 'Chrome') { Point ([int]($r.X + $r.Width / 2)) ($tall - 150); Start-Sleep 2; Shot 'peek-minimised' }; Away; Start-Sleep 1
+$m | Stop-Process -Force -ErrorAction SilentlyContinue; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
 # 5. Dragging: to another place, then onto an app to make a group.
 $a = Find 'Edge'; $b = Find 'Firefox'
 if ($a -and $b) {
