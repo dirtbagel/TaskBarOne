@@ -119,14 +119,14 @@ internal sealed class NowPlayingWidget : IWidget
     public void Start()
     {
         _running = true;
-        if (_manager is not null) Attach();
+        if (_manager is not null) Guarded(Attach);
         else _ = RequestManager();
     }
 
     public void Stop()
     {
         _running = false;
-        if (_manager is not null) _manager.CurrentSessionChanged -= OnSessionChanged;
+        if (_manager is not null) Guarded(() => _manager.CurrentSessionChanged -= OnSessionChanged);
         SetSession(null, refresh: false);
     }
 
@@ -162,11 +162,28 @@ internal sealed class NowPlayingWidget : IWidget
         SetSession(_manager.GetCurrentSession(), refresh: true);
     }
 
+    /// <summary>
+    /// A player can close between any two lines here, and every call to it then throws. That's no fault of the bar's,
+    /// so it's treated as nothing playing; the next event from Windows says what is.
+    /// </summary>
+    private static bool Guarded(Action talkToPlayer)
+    {
+        try
+        {
+            talkToPlayer();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     // Windows raises these on its own threads.
     private void OnSessionChanged(MediaManager sender, CurrentSessionChangedEventArgs e) =>
         _ui.BeginInvoke(() =>
         {
-            if (_running) SetSession(sender.GetCurrentSession(), refresh: true);
+            if (_running) Guarded(() => SetSession(sender.GetCurrentSession(), refresh: true));
         });
 
     private void OnMediaChanged(MediaSession sender, MediaPropertiesChangedEventArgs e) =>
@@ -180,16 +197,16 @@ internal sealed class NowPlayingWidget : IWidget
 
     private void SetSession(MediaSession? session, bool refresh)
     {
-        if (_session is not null && _session != session)
+        if (_session is { } old && old != session)
         {
-            _session.MediaPropertiesChanged -= OnMediaChanged;
-            _session.PlaybackInfoChanged -= OnPlaybackChanged;
+            Guarded(() => old.MediaPropertiesChanged -= OnMediaChanged);
+            Guarded(() => old.PlaybackInfoChanged -= OnPlaybackChanged);
             FollowTimeline(false);
         }
         if (_session != session && session is not null)
         {
-            session.MediaPropertiesChanged += OnMediaChanged;
-            session.PlaybackInfoChanged += OnPlaybackChanged;
+            Guarded(() => session.MediaPropertiesChanged += OnMediaChanged);
+            Guarded(() => session.PlaybackInfoChanged += OnPlaybackChanged);
         }
         _session = session;
         FollowTimeline(session is not null && Details.IsVisible);
@@ -203,14 +220,15 @@ internal sealed class NowPlayingWidget : IWidget
     {
         var target = on ? _session : null;
         if (target == _timelineSession) return;
-        if (_timelineSession is not null) _timelineSession.TimelinePropertiesChanged -= OnTimelineChanged;
-        if (target is not null) target.TimelinePropertiesChanged += OnTimelineChanged;
+        if (_timelineSession is { } old) Guarded(() => old.TimelinePropertiesChanged -= OnTimelineChanged);
+        if (target is not null) Guarded(() => target.TimelinePropertiesChanged += OnTimelineChanged);
         _timelineSession = target;
     }
 
     private void UpdatePlayback()
     {
-        var info = _session?.GetPlaybackInfo();
+        GlobalSystemMediaTransportControlsSessionPlaybackInfo? info = null;
+        Guarded(() => info = _session?.GetPlaybackInfo());
         var status = info?.PlaybackStatus;
         _playing = status == PlaybackStatus.Playing;
         bool shown = status is PlaybackStatus.Playing or PlaybackStatus.Paused or PlaybackStatus.Changing;
@@ -249,7 +267,8 @@ internal sealed class NowPlayingWidget : IWidget
 
     private void UpdateTimeline()
     {
-        var timeline = _session?.GetTimelineProperties();
+        GlobalSystemMediaTransportControlsSessionTimelineProperties? timeline = null;
+        Guarded(() => timeline = _session?.GetTimelineProperties());
         if (timeline is null) return;
         _position = timeline.Position - timeline.StartTime;
         _duration = timeline.EndTime - timeline.StartTime;

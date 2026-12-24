@@ -1,5 +1,4 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using TaskBarOne.Saving;
 using TaskBarOne.Shell;
 
 namespace TaskBarOne.Pins;
@@ -12,11 +11,6 @@ namespace TaskBarOne.Pins;
 public sealed class PinStore
 {
     private static readonly string FilePath = Path.Combine(Log.Folder, "pins.json");
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
 
     private readonly ChangeWatcher _watch;
     private HashSet<string> _knownWindowsPins = new(StringComparer.OrdinalIgnoreCase);
@@ -88,38 +82,21 @@ public sealed class PinStore
 
     private void Load()
     {
-        try
-        {
-            if (!File.Exists(FilePath)) return;
-            var data = JsonSerializer.Deserialize<PinFile>(File.ReadAllText(FilePath), Json);
-            if (data is null) return;
-            Pins = data.Pins;
-            _knownWindowsPins = new HashSet<string>(data.KnownWindowsPins, StringComparer.OrdinalIgnoreCase);
+        var data = SavedFile.Read<PinFile>(FilePath, out bool cleaned);
+        if (data is null) return;
 
-            // Pins made before helpers were recognised would never launch.
-            if (Pins.Count(p => p.UseLauncher()) > 0) Save();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Couldn't read pins.json; starting from Windows' pins", ex);
-        }
+        // A pin without an ID can't be matched or removed; two with the same one would show twice.
+        Pins = data.Pins.Where(p => p.Id.Length > 0).DistinctBy(p => p.Id).ToList();
+        cleaned |= Pins.Count != data.Pins.Count;
+        _knownWindowsPins = new HashSet<string>(data.KnownWindowsPins, StringComparer.OrdinalIgnoreCase);
+
+        // Pins made before helpers were recognised would never launch.
+        cleaned |= Pins.Count(p => p.UseLauncher()) > 0;
+        if (cleaned) Save();
     }
 
-    private void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Log.Folder);
-            var data = new PinFile { Pins = Pins, KnownWindowsPins = _knownWindowsPins.Order().ToList() };
-            string tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(data, Json));
-            File.Move(tmp, FilePath, overwrite: true);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Couldn't save pins.json", ex);
-        }
-    }
+    private void Save() =>
+        SavedFile.Write(FilePath, new PinFile { Pins = Pins, KnownWindowsPins = _knownWindowsPins.Order().ToList() });
 
     private sealed class PinFile
     {

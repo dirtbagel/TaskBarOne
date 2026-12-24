@@ -3,7 +3,7 @@ namespace TaskBarOne;
 internal static class Log
 {
     public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskBarOne");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Edition.DataFolderName);
 
     private static readonly string FilePath = Path.Combine(Folder, "error.log");
     private const long MaxBytes = 1 << 20;

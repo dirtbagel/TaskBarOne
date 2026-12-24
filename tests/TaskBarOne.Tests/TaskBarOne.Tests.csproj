@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The parts with no window, compiled in from the app. Plain .NET, so the tests also run on a machine that isn't Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- "Only works on Windows": the registry switch, which no test touches. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\TaskBarOne\Edition.cs" Link="App\Edition.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Log.cs" Link="App\Log.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Saving\*.cs" LinkBase="App" />
+    <Compile Include="..\..\src\TaskBarOne\Settings\AppSettings.cs" Link="App\AppSettings.cs" />
+    <Compile Include="..\..\src\TaskBarOne\Updates\*.cs" LinkBase="App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <Using Include="Xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

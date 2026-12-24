@@ -9,15 +9,20 @@ Built with C# / .NET 9 / WPF and [ManagedShell](https://github.com/cairoshell/Ma
 > [!NOTE]
 > I made TaskBarOne for myself, with my own setup and habits in mind. I'm sharing it in case it's useful to someone else, but long-term support is not guaranteed.
 >
-> - **It's feature-complete.** It does what I need, and I don't plan to add new features. Feature requests will likely go unanswered.
-> - **Updates will be limited to:** major bug fixes, crashes or breakage caused by Windows updates, and performance improvements.
-> - **Bugs get fixed if they affect me or are serious enough to need it.** Smaller issues that don't come up on my machines may stay open.
+> - **It's being worked on again.** Fixes come first, then a redesign.
+> - **I decide what goes in.** You're welcome to open an issue, but it may stay open if it doesn't come up on my machines.
 >
 > You're welcome to fork it and change it however you like.
 
 ## Download
 
 Get `TaskBarOne-Setup-<version>.exe` from the [Releases](../../releases) page and run it. It installs per user, needs no admin rights and no .NET, and works on Windows 10 (2004+) and Windows 11, x64.
+
+### Updates
+
+TaskBarOne looks for a new version on GitHub once a day and downloads it. When one is ready, a small download button appears by the tray. Nothing is installed until you click it, or **Install** in settings under **General**. The taskbar goes away for a few seconds while it's replaced.
+
+The download is checked against the SHA-256 fingerprint GitHub holds for it, and thrown away if it doesn't match. The only thing sent is an ordinary request to GitHub for the latest release. You can turn the automatic part off and check by hand. Version 0.1.0 can't update itself, so install the next one from the Releases page.
 
 ## Build from source
 
@@ -31,11 +36,17 @@ This builds a precompiled Release build, installs it to `%LOCALAPPDATA%\Programs
 
 For another PC, `pwsh ./build-installer.ps1` makes a single setup file in `artifacts\` (needs Inno Setup 6). It installs per user, without admin rights, and doesn't need .NET.
 
+To make a release, change `<Version>` in `src/TaskBarOne/TaskBarOne.csproj`, merge that, then push the matching tag (`v0.2.0` for 0.2.0). The release stops if the two differ.
+
 ## Run from source (development)
 
 ```powershell
-dotnet run --project src/TaskBarOne
+dotnet run --project src/TaskBarOne   # uses your everyday settings and pins
+pwsh ./install.ps1 -Test              # a test copy with its own settings, pins and log
+dotnet test tests/TaskBarOne.Tests    # the checks that don't need a taskbar
 ```
+
+Only one taskbar can run at a time. `-Test` closes the installed TaskBarOne, runs the new build, and starts the installed one again when you quit. The test copy keeps its files in `%LOCALAPPDATA%\TaskBarOne Test`; delete that folder to start afresh. It leaves updates and **Start with Windows** alone.
 
 ## Quit
 
@@ -56,13 +67,13 @@ Errors are logged to `%LOCALAPPDATA%\TaskBarOne\error.log` (over 1 MB, it moves 
 
 ## Settings
 
-Right-click an empty part of the bar → **TaskBarOne settings…**, or start TaskBarOne again while it's running. Changes apply immediately and are saved to `%LOCALAPPDATA%\TaskBarOne\settings.json`.
+Right-click an empty part of the bar → **TaskBarOne settings…**, or start TaskBarOne again while it's running. Changes apply immediately and are saved to `%LOCALAPPDATA%\TaskBarOne\settings.json`. If that file is ever damaged, only the unreadable values go back to their defaults, and the damaged file is kept beside it as `settings.damaged.json`. The same goes for `pins.json`.
 
 - **Appearance:** bar or floating dock, bottom or top, solid/glass/frosted background, colour and opacity, size (or drag the bar's inner edge), icon size, alignment, the open-app marker, the highlight colour (blue or the Windows accent), magnify on hover.
 - **Dock:** roundness, distance from the edge, and sitting over windows (per display).
 - **Auto-hide:** per display, with an optional clock that stays in the corner, the animation and its speed, and the hide delay.
 - **Widgets:** System monitor (RAM, CPU, GPU, ping) and Now playing, next to the apps or the tray.
-- **Displays** and **General:** bars on every display, which apps each shows, the same physical size everywhere, the clock, start with Windows.
+- **Displays** and **General:** bars on every display, which apps each shows, the same physical size everywhere, the clock, start with Windows, updates.
 
 ## Multiple displays
 
@@ -92,6 +103,7 @@ The bar draws in software: its surfaces are tiny, and this keeps the graphics dr
 
 - `TASKBARONE_DEBUG_WINDOWS=1` logs each window's app ID, path, monitor and progress. This helps when a window doesn't join its pinned icon.
 - `TASKBARONE_DEBUG_FULLSCREEN=1` logs the bar stepping behind fullscreen apps and coming back. This helps when a game or video still shows the bar.
+- `TASKBARONE_DEBUG_UPDATE=1` takes this copy for an old one, so the latest published version is always offered. It installs for real, even if it is older.
 - `TASKBARONE_DEBUG_MEMORY=1` logs the managed heap size 10 seconds after start.
 
 ## Known rough edges

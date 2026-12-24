@@ -17,6 +17,9 @@ public partial class TaskbarWindow
     private readonly DispatcherTimer _startWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private FullScreenApp? _behindApp; // the fullscreen app the bar stepped behind, if any
     private bool _upForStart;
+
+    /// <summary>A game or full-screen video is in front on this bar's monitor.</summary>
+    public bool IsBehindFullScreenApp => _behindApp is not null;
     private DateTime _startPressedAt;
 
     /// <summary>Called when the Win key is tapped on its own.</summary>

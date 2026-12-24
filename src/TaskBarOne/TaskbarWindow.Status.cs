@@ -26,7 +26,10 @@ public partial class TaskbarWindow
         {
             TrayList.ItemsSource = tray.Visible;
             HiddenTrayList.ItemsSource = tray.Hidden;
-            ((INotifyCollectionChanged)tray.Hidden).CollectionChanged += (_, _) => UpdateChevron();
+            // The tray outlives the bar, so a closed bar has to stop listening or it's never let go.
+            NotifyCollectionChangedEventHandler onHiddenChanged = (_, _) => UpdateChevron();
+            tray.Hidden.CollectionChanged += onHiddenChanged;
+            Closed += (_, _) => tray.Hidden.CollectionChanged -= onHiddenChanged;
         }
         UpdateChevron();
         InitChevron();
