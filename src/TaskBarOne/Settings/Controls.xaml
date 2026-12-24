@@ -62,9 +62,6 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
-        <Style.Triggers>
-            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
-        </Style.Triggers>
     </Style>
 
     <Style TargetType="s:SettingRow">
@@ -85,7 +82,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsFirst" Value="True"><Setter TargetName="Line" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Hint" Value=""><Setter TargetName="HintText" Property="Visibility" Value="Collapsed" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -284,7 +281,7 @@
                             <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

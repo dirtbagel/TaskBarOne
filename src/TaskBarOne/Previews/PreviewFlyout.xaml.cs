@@ -97,7 +97,7 @@ public partial class PreviewFlyout : Window
         }
 
         ClearThumbnails();
-        Cards.ItemsSource = windows.Select(w => new PreviewCard(w)).ToList();
+        Cards.ItemsSource = windows.Select(w => new PreviewCard(w, item.Icon)).ToList();
     }
 
     // ---- Placement: centred above the icon, kept on the icon's monitor ----
@@ -208,11 +208,11 @@ public partial class PreviewFlyout : Window
     }
 
     /// <summary>One preview card.</summary>
-    public sealed class PreviewCard(ApplicationWindow window) : System.ComponentModel.INotifyPropertyChanged
+    public sealed class PreviewCard(ApplicationWindow window, ImageSource? appIcon) : System.ComponentModel.INotifyPropertyChanged
     {
         public ApplicationWindow Window { get; } = window;
         public string Title => Window.Title;
-        public ImageSource? Icon => Window.Icon;
+        public ImageSource? Icon => Window.Icon ?? appIcon; // a window seen for the first time has none yet
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         public void Refresh() => PropertyChanged?.Invoke(this, new(string.Empty));
     }

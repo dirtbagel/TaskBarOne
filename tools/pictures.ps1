@@ -84,6 +84,11 @@ On 'Daylight'; Click; Start-Sleep 3; Shot 'welcome-light'
 On 'Done'; Click
 Stop-Bar 'first start'
 
+# The same after an update, with settings from 0.3.0.
+'{ "Layout": "Bar", "Highlight": "Blue", "BarStyle": "Frosted", "FrostedOpacity": 0.55 }' | Set-Content (Join-Path $data 'settings.json')
+$app = Start-Process $exe '--test' -PassThru; Start-Sleep 6; Shot 'welcome-upgrade'; On 'Done'; Click
+Stop-Bar 'after an update'
+
 # 2. The bar in use: apps open, one in front, and everything that pops up.
 Start-Process notepad; Start-Process notepad
 Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" '--no-first-run --no-default-browser-check --window-size=700,420 --window-position=150,120 about:blank'
@@ -110,24 +115,16 @@ Start-Process $exe '--test'; Start-Sleep 4
 foreach ($page in 'Look', 'Taskbar', 'Auto-hide', 'Widgets', 'Displays', 'General') { On $page; Click; Start-Sleep 1; Shot "settings-$($page.ToLower())" }
 Stop-Bar 'bar in use'
 
-# 3. Every look, as a bar and as a dock.
-$looks = [ordered]@{
-    graphite = @{ BarStyle = 'Solid'; TintColor = '#1C1C1E'; SolidOpacity = 0.96 }; smoke = @{ BarStyle = 'Frosted'; TintColor = '#202226'; FrostedOpacity = 0.64 }
-    midnight = @{ BarStyle = 'Frosted'; TintColor = '#14213D'; FrostedOpacity = 0.7 }; daylight = @{ Theme = 'Light'; BarStyle = 'Solid'; LightTintColor = '#F3F3F5'; SolidOpacity = 0.97 }
-    mist = @{ Theme = 'Light'; BarStyle = 'Frosted'; LightTintColor = '#F6F7F9'; FrostedOpacity = 0.66 }; sand = @{ Theme = 'Light'; BarStyle = 'Solid'; LightTintColor = '#F1EAE0'; SolidOpacity = 0.97 } }
-foreach ($look in $looks.Keys) {
-    if ($looks[$look].Theme) { Wallpaper ([Drawing.Color]::FromArgb(169, 200, 234)) ([Drawing.Color]::FromArgb(240, 201, 180)) }
-    foreach ($layout in 'Bar', 'Dock') {
-        $s = $looks[$look].Clone(); $s.Layout = $layout; $s.Widgets = $widgets
-        Start-Bar $s
-        Shot "$($layout.ToLower())-$look" 110
-        if ($look -eq 'daylight' -and $layout -eq 'Dock') {
-            On 'Chrome'; Click right; Start-Sleep 2; Shot 'light-menu'
-            [Windows.Forms.SendKeys]::SendWait('{ESC}'); Away
-            Start-Process $exe '--test'; Start-Sleep 4; On 'Look'; Click; Start-Sleep 1; Shot 'light-settings'
-        }
-        Stop-Bar "$layout $look"
-    }
+# 3. Memory next to the last version, with the same settings.
+git fetch -q --depth 1 origin main; git worktree add -q ../old FETCH_HEAD
+dotnet build ../old/src/TaskBarOne -c Release --nologo -v quiet | Out-Null
+$old = Get-ChildItem ../old/src/TaskBarOne/bin/Release -Recurse -Filter TaskBarOne.exe | Select-Object -First 1 -ExpandProperty FullName
+foreach ($which in $old, $exe) {
+    '{ "WelcomedFor": "1.0.0" }' | Set-Content (Join-Path $data 'settings.json')
+    $app = Start-Process $which '--test' -PassThru; Start-Sleep 20
+    $cpu = (Get-Process -Id $app.Id).CPU; Start-Sleep 20; $now = Get-Process -Id $app.Id
+    "note: $(if ($which -eq $old) { 'old' } else { 'new' }): private $([int]($now.PrivateMemorySize64 / 1MB)) MB, working set $([int]($now.WorkingSet64 / 1MB)) MB, $([Math]::Round(($now.CPU - $cpu) * 1000)) ms of CPU in 20 s"
+    Stop-Process -Id $app.Id -Force; Start-Sleep 3
 }
 
 # 4. More apps than fit, large icons and dots; then growing icons at the top.

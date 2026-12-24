@@ -267,7 +267,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <!-- Apps there's no room for (TaskbarWindow.Overflow.cs). -->
-                <Button x:Name="OverflowButton" Style="{StaticResource IconButton}" Visibility="Collapsed" ToolTip="More apps"
+                <Button x:Name="OverflowButton" Style="{StaticResource IconButton}" Visibility="Collapsed" ToolTip="More apps" AutomationProperties.Name="More apps"
                         PreviewMouseLeftButtonDown="Overflow_Press" Click="Overflow_Click">
                     <Grid theme:Motion.Springs="True" Width="{DynamicResource TaskTileWidth}">
                         <TextBlock Text="&#xE712;" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center"
@@ -291,7 +291,7 @@
                 <Button x:Name="UpdateButton" Style="{StaticResource BarButton}" Padding="6,0" Visibility="Collapsed" Click="Update_Click">
                     <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource Accent}" />
                 </Button>
-                <Button x:Name="ChevronButton" Style="{StaticResource BarButton}" Padding="6,0" ToolTip="Show hidden icons"
+                <Button x:Name="ChevronButton" Style="{StaticResource BarButton}" Padding="6,0" ToolTip="Show hidden icons" AutomationProperties.Name="Show hidden icons"
                         Click="Chevron_Click">
                     <TextBlock x:Name="ChevronGlyph" Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11"
                                Foreground="{DynamicResource BarText}" RenderTransformOrigin="0.5,0.5">
@@ -311,7 +311,7 @@
 
                 <!-- One target for the whole cluster, like Windows 11: click for quick settings,
                      scroll to change volume, middle-click to mute. -->
-                <Button x:Name="StatusButton" Style="{StaticResource BarButton}" Padding="8,0"
+                <Button x:Name="StatusButton" AutomationProperties.Name="Network, volume and battery" Style="{StaticResource BarButton}" Padding="8,0"
                         Click="Status_Click" MouseWheel="Status_Wheel" MouseUp="Status_MouseUp">
                     <StackPanel Orientation="Horizontal" TextElement.FontFamily="{StaticResource IconFont}"
                                 TextElement.FontSize="15" TextElement.Foreground="{DynamicResource BarText}">
@@ -329,7 +329,7 @@
                 </Button>
 
                 <!-- Clock: opens the Windows calendar / notification centre, as stock does. -->
-                <Button x:Name="ClockButton" Style="{StaticResource BarButton}" Padding="10,0" Click="Clock_Click">
+                <Button x:Name="ClockButton" AutomationProperties.Name="Clock and notifications" Style="{StaticResource BarButton}" Padding="10,0" Click="Clock_Click">
                     <StackPanel>
                         <TextBlock x:Name="TimeText" HorizontalAlignment="Right" FontSize="12.5"
                                    Foreground="{DynamicResource BarText}" />
