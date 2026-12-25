@@ -71,6 +71,22 @@ public class MotionTests
         Assert.True(Math.Abs(f.Value - at) < 0.02);
     }
 
+    [Fact]
+    public void A_trembling_hand_moves_nothing_and_a_deliberate_move_is_followed_without_a_leap()
+    {
+        double held = 100;
+        foreach (double wander in new[] { 101.0, 98, 103, 97, 100, 104, 96 }) held = Curves.Towed(held, wander, 4);
+        Assert.Equal(100, held);
+
+        double most = 0;
+        for (double cursor = 100; cursor <= 200; cursor++)
+        {
+            double next = Curves.Towed(held, cursor, 4);
+            (most, held) = (Math.Max(most, next - held), next);
+        }
+        Assert.Equal((1, 196), (most, held));
+    }
+
     private static readonly MonitorMove.Box Main = new(0, 0, 2560, 1392), Second = new(2560, 0, 4480, 1032);
 
     [Fact]

@@ -14,6 +14,12 @@ public static class Curves
 
     /// <summary>From 0 up to 1 and back to 0, at rest at both ends, so hops can follow each other without a knock.</summary>
     public static double Hop(double t) => t <= 0 || t >= 1 ? 0 : Math.Pow(Math.Sin(Math.PI * t), 2);
+
+    /// <summary>
+    /// What a hand holding a mouse still should do to things: nothing. The held point stays put while the cursor is within
+    /// some distance of it, and beyond that is towed along at that distance, so it never leaps to catch up.
+    /// </summary>
+    public static double Towed(double held, double cursor, double slack) => Math.Clamp(held, cursor - slack, cursor + slack);
 }
 
 /// <summary>
@@ -25,6 +31,9 @@ public struct Follower(double quickness)
 {
     private double _speed;
     public double Value { get; private set; }
+
+    /// <summary>Starts over somewhere else, at rest.</summary>
+    public void Put(double value) => (Value, _speed) = (value, 0);
 
     /// <summary>Moves on by some milliseconds. Returns whether it has arrived.</summary>
     public bool Step(double target, double ms)
