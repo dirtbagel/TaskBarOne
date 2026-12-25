@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [settings-dark, settings-light, menus, popups, rest, top, memory, memory-before]
+        part: [popups, rest, memory-before]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -22,10 +22,10 @@ jobs:
         with:
           dotnet-version: '9.0.x'
       - if: matrix.part == 'memory-before'
-        run: git fetch --depth 1 origin main; git checkout FETCH_HEAD -- src
+        run: git fetch --depth 1 origin main; Remove-Item src -Recurse; git checkout FETCH_HEAD -- src
       # No sound here: the volume pop-up is shown as if there were some.
       - shell: pwsh
-        run: (Get-Content src/TaskBarOne/TaskbarWindow.Status.cs -Raw).Replace('if (!_status.Volume.HasDevice) return;', '') | Set-Content src/TaskBarOne/TaskbarWindow.Status.cs
+        run: (Get-Content src/TaskBarOne/TaskbarWindow.Status.cs -Raw).Replace('if (!_status.Volume.HasDevice) return;', '') | Set-Content src/TaskBarOne/TaskbarWindow.Status.cs; (Get-Content src/TaskBarOne/Notices/TrayNotices.cs -Raw).Replace('state == QUNS_ACCEPTS_NOTIFICATIONS', 'state >= 0') | Set-Content src/TaskBarOne/Notices/TrayNotices.cs
       - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
       - shell: pwsh
         run: ./tools/pictures.ps1 ${{ matrix.part }}

@@ -442,7 +442,7 @@
                                 PreviewMouseRightButtonUp="Task_RightClick" Padding="9,7" Margin="-2,-6" AutomationProperties.Name="{Binding AppName}">
                             <StackPanel Orientation="Horizontal" Width="220">
                                 <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock Text="{Binding AppName}" FontSize="13" Margin="10,0,8,0" Width="176" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding AppName}" FontSize="13" Margin="10,0,8,0" Width="168" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 <Ellipse x:Name="Open" Width="6" Height="6" Fill="{Binding MarkerBrush}" VerticalAlignment="Center"
                                          Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
