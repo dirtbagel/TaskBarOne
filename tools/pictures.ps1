@@ -152,7 +152,7 @@ function Watch($name, $x, $y, $w, $h, $ms, [scriptblock]$start) { $t = [Native]:
 function To($x, $y) { [Native]::SetCursorPos($x, $y) | Out-Null; [Native]::mouse_event(1, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15 }
 function Trust($folder) { Get-ChildItem $folder -Recurse -Include *.cat, *.sys | ForEach-Object { $c = (Get-AuthenticodeSignature $_.FullName).SignerCertificate; if ($c) { foreach ($where in 'TrustedPublisher', 'Root') { $s = [Security.Cryptography.X509Certificates.X509Store]::new($where, 'LocalMachine'); $s.Open('ReadWrite'); $s.Add($c); $s.Close() } } } }
 
-if ($part -eq 'screens') {
+if ($part -match 'screens|fast') {
 # A second, pretend monitor, faster than the first.
 $t = New-Item C:\vdd -ItemType Directory -Force
 Invoke-WebRequest https://github.com/nefarius/nefcon/releases/download/v1.14.0/nefcon_v1.14.0.zip -OutFile C:\vdd\n.zip; Expand-Archive C:\vdd\n.zip C:\vdd\n -Force
@@ -168,7 +168,8 @@ DisplaySwitch.exe /extend; Start-Sleep 4
 function Screens { Add-Type -AssemblyName System.Windows.Forms; Get-CimInstance Win32_VideoController | ForEach-Object { "note: adapter $($_.Name) $($_.Status) $($_.CurrentRefreshRate)" }; [Windows.Forms.Screen]::AllScreens | ForEach-Object { "note: screen " + [Native]::Mode($_.DeviceName) } }
 Screens
 $two = [Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1
-if ($two) {
+if ($two) { Start-Sleep 3; $two = [Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1; $b2 = $two.Bounds }
+if ($two -and $part -eq 'screens') {
     "note: set mode $([Native]::SetMode($two.DeviceName, 1920, 1080, 165, $screen.Width))"; Start-Sleep 3; Screens
     $two = [Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1; $b2 = $two.Bounds
     function Shot2($name) { $b = [Drawing.Bitmap]::new($b2.Width, 300); [Drawing.Graphics]::FromImage($b).CopyFromScreen($b2.X, $b2.Bottom - 300, 0, 0, $b.Size); $b.Save((Join-Path $out.FullName "$name.png")) }
@@ -253,21 +254,24 @@ Stop-Process -Name explorer -Force; Start-Sleep 12; if (-not (Get-Process explor
 Stop-Bar 'tray'; $tray | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
+
 if ($part -like 'load*') {
-function Load($what, $seconds, [scriptblock]$do) { $p = Get-Process -Id $app.Id; $c = $p.TotalProcessorTime; $t = [Diagnostics.Stopwatch]::StartNew(); if ($do) { while ($t.Elapsed.TotalSeconds -lt $seconds) { & $do } } else { Start-Sleep $seconds }; $p.Refresh()
+function Threads($p) { $h = @{}; foreach ($t in $p.Threads) { try { $h[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds } catch { } }; $h }
+function Load($what, $seconds, [scriptblock]$do) { $p = Get-Process -Id $app.Id; $c = $p.TotalProcessorTime; $before = Threads $p; $t = [Diagnostics.Stopwatch]::StartNew(); if ($do) { while ($t.Elapsed.TotalSeconds -lt $seconds) { & $do } } else { Start-Sleep $seconds }; $p.Refresh(); $took = $t.Elapsed.TotalMilliseconds
+    $after = Threads $p; $busiest = $after.Keys | ForEach-Object { ($after[$_] - [double]$before[$_]) / $took * 100 } | Sort-Object -Descending | Select-Object -First 4 | ForEach-Object { '{0:F1}' -f $_ }
     $private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($app.Id)").WorkingSetPrivate / 1MB
-    "note: LOAD $part $what`: {0:F2} % of one core, {1:F0} MB private, {2} threads, {3} handles" -f (($p.TotalProcessorTime - $c).TotalSeconds / $t.Elapsed.TotalSeconds * 100), $private, $p.Threads.Count, $p.HandleCount }
-Start-Bar @{ Layout = 'Dock'; Magnify = $true; Stacks = $stacks }; Start-Process notepad; Start-Sleep 25; Away
-Load 'idle' 30
-Load 'idle again' 30
+    "note: LOAD $part $what`: {0:F2} % of one core (threads {2}), {1:F0} MB private" -f (($p.TotalProcessorTime - $c).TotalMilliseconds / $took * 100), $private, ($busiest -join ' ') }
+$fast = $part -match 'fast'
+$s = @{ Layout = 'Dock'; Magnify = $true; Stacks = $stacks }; if ($part -match 'wide') { $s.BarStyle = 'Frosted'; $s.SystemMonitor = $true; $s.NowPlaying = $true }
+Start-Bar $s; Start-Process notepad; Start-Sleep 25; Away
+Load 'idle' 25
 $r = Find 'Firefox'; $rx = [int]$r.X; $ry = [int]($r.Y + $r.Height / 2)
-Load 'cursor resting on an icon' 10 { To $rx $ry; Start-Sleep 1 }
-Load 'sweeping over the icons' 12 { foreach ($k in 0..30) { To ($rx - 100 + 10 * $k) $ry }; foreach ($k in 0..30) { To ($rx + 200 - 10 * $k) $ry } }
+if ($fast) { $rx = $b2.X + [int]($b2.Width / 2) - 100; $ry = $b2.Bottom - 34 }
+Load 'cursor trembling on an icon' 8 { To $rx $ry; To ($rx + 1) $ry; To ($rx + 2) $ry; To ($rx + 1) $ry }
+Load 'sweeping over the icons' 10 { foreach ($k in 0..30) { To ($rx - 100 + 10 * $k) $ry }; foreach ($k in 0..30) { To ($rx + 200 - 10 * $k) $ry } }
 [Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
-Load 'dragging an icon back and forth' 12 { foreach ($k in 0..20) { To ($rx + 12 * $k) $ry }; foreach ($k in 0..20) { To ($rx + 240 - 12 * $k) $ry } }
-[Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Away; Start-Sleep 3
-Load 'fan opening and closing' 12 { On 'Downloads'; Click; Start-Sleep -Milliseconds 600; Point 60 300; Click; Start-Sleep -Milliseconds 500 }
-Away; Start-Sleep 10; Load 'idle at the end' 20
+Load 'dragging an icon back and forth' 10 { foreach ($k in 0..20) { To ($rx + 12 * $k) $ry }; foreach ($k in 0..20) { To ($rx + 240 - 12 * $k) $ry } }
+[Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Away; Start-Sleep 8; Load 'idle at the end' 15
 Stop-Bar $part
 }
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window' }

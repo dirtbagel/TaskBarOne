@@ -233,6 +233,9 @@ public sealed class BarItem : INotifyPropertyChanged
         }
     }
 
+    /// <summary>What a screen reader calls it.</summary>
+    public override string ToString() => AppName;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Detach()

@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [screens, sound, tray, load, load-before]
+        part: [tray, load, load-wide, load-fast, load-before, load-fast-before]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
-      - if: matrix.part == 'load-before'
+      - if: contains(matrix.part, 'before')
         run: git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- src
       - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
       - shell: pwsh

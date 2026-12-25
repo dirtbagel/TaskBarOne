@@ -100,7 +100,10 @@ internal static class Frames
         {
             try
             {
-                if (Steps.Contains(step)) step(ms);
+                if (!Steps.Contains(step)) continue;
+                long before = Stopwatch.GetTimestamp();
+                step(ms);
+                if (Debug && Stopwatch.GetElapsedTime(before).TotalMilliseconds is > 30 and var took) Log.Error($"[motion] {step.Method.DeclaringType?.Name}.{step.Method.Name} took {took:F0} ms");
             }
             catch (Exception ex)
             {

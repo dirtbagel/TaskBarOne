@@ -130,7 +130,9 @@ public partial class TaskbarWindow
             before += extra;
         }
 
-        if (Math.Abs(total - _spread) < 0.01) return;
+        // The pill's edges are on whole pixels, so less than half of one shows nothing but costs laying out and drawing all of
+        // it again, which is most of the work while the cursor goes along the row.
+        if (Math.Abs(total - _spread) < 0.5 && (total > 0 || _spread == 0)) return;
         _spread = total;
         if (IsDock) TaskPill.Padding = new Thickness(2 + anchor * total, 0, 2 + (1 - anchor) * total, 0);
     }
