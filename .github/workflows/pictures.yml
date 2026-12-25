@@ -1,0 +1,34 @@
+name: Pictures
+
+# Temporary, for this branch only: runs the bar on GitHub's Windows machine and photographs it. Removed before merging.
+on:
+  push:
+    branches: [claude/project-thread-h0f3om]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [settings-dark, settings-light, menus, popups, rest]
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      # No sound here: the volume pop-up is shown as if there were some.
+      - shell: pwsh
+        run: (Get-Content src/TaskBarOne/TaskbarWindow.Status.cs -Raw).Replace('if (!_status.Volume.HasDevice) return;', '') | Set-Content src/TaskBarOne/TaskbarWindow.Status.cs
+      - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
+      - shell: pwsh
+        run: ./tools/pictures.ps1 ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.part }}
+          path: pictures
