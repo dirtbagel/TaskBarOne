@@ -197,13 +197,16 @@ public partial class TaskbarWindow
             tiles.Add((shift, (target - 1) * icon.ActualWidth));
         }
 
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Spread(tiles);
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
 
         // The strip is a second window to repaint, so it shows only when needed. Once it does, it stays until the swell is
         // gone: an icon at the edge of needing it would make it come and go.
         bool over = settled && _magnifyX is null;
         _overflowing = !over && (_overflowing || overflows);
         if (UsesOverflow) PlaceOverflow(_overflowing, amount);
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds > 10) Log.Error($"[motion] TEMP took spread {System.Diagnostics.Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F0} strip {System.Diagnostics.Stopwatch.GetElapsedTime(t1).TotalMilliseconds:F0}");
 
         if (!settled) return;
         Theme.Frames.Stop(OnMagnifyFrame); // until the cursor moves again

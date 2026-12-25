@@ -102,8 +102,9 @@ internal static class Frames
             {
                 if (!Steps.Contains(step)) continue;
                 long before = Stopwatch.GetTimestamp();
+                var (pause, full) = Debug ? (GC.GetTotalPauseDuration(), GC.CollectionCount(2)) : default;
                 step(ms);
-                if (Debug && Stopwatch.GetElapsedTime(before).TotalMilliseconds is > 30 and var took) Log.Error($"[motion] {step.Method.DeclaringType?.Name}.{step.Method.Name} took {took:F0} ms");
+                if (Debug && Stopwatch.GetElapsedTime(before).TotalMilliseconds is > 15 and var took) Log.Error($"[motion] {step.Method.DeclaringType?.Name}.{step.Method.Name} took {took:F0} ms, of it {(GC.GetTotalPauseDuration() - pause).TotalMilliseconds:F0} ms tidying memory ({GC.CollectionCount(2) - full} full)");
             }
             catch (Exception ex)
             {
