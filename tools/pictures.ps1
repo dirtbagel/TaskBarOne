@@ -274,6 +274,19 @@ Load 'dragging an icon back and forth' 10 { foreach ($k in 0..20) { To ($rx + 12
 [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Away; Start-Sleep 8; Load 'idle at the end' 15
 Stop-Bar $part
 }
+
+function Watch($name, $x, $y, $w, $h, $ms, [scriptblock]$start) { $t = [Native]::Watch($x, $y, $w, $h, $ms); Start-Sleep -Milliseconds 120; & $start; "TRACK $name $($t.Result)" | Out-Host }
+if ($part -eq 'after') {
+foreach ($layout in 'Dock', 'Bar') {
+Start-Bar @{ Layout = $layout; Magnify = $true; MagnifyAmount = 1.6; IconSize = 'Large'; Stacks = $stacks }
+$a = Find 'Firefox'; $my = [int]($a.Y + $a.Height / 2); $mx = [int]($a.X + $a.Width * 0.75)
+Point $mx $my; Start-Sleep 2; Shot "$layout" 160
+Watch "$layout trembling" 150 ($tall - 125) 500 120 2200 { foreach ($k in 1..60) { To ($mx + @(0, 1, 2, 1, 0, -1, -2, -1)[$k % 8]) $my } }
+Watch "$layout moving" 150 ($tall - 125) 500 120 1500 { foreach ($k in 0..40) { To ($mx + 3 * $k) $my } }
+$r = Find 'Downloads'; Point ([int]($r.X + $r.Width / 2)) $my; Start-Sleep 2; Shot "$layout-end" 160
+Away; Shot "$layout-after" 160; Stop-Bar $layout
+}
+}
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window' }
 
 foreach ($file in Get-ChildItem $out -Include *.png, *.jpg -Recurse) {

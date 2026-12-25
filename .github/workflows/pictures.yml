@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [load-fast, load-fast-2, load-3, load-4]
+        part: [load-fast, load-fast-2, load-3, after]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:

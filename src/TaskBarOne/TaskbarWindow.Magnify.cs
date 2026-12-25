@@ -168,7 +168,8 @@ public partial class TaskbarWindow
         double amount = Math.Clamp(AppSettings.Current.MagnifyAmount, 1, MaxMagnify);
         double room = RoomInWindow - 3; // a little early, for the glow around the icon
         bool overflows = false;
-        var tiles = new List<(TranslateTransform Shift, double Extra)>();
+        var tiles = _tiles;
+        tiles.Clear();
 
         foreach (var (icon, container) in MagnifiedIcons())
         {
@@ -182,7 +183,7 @@ public partial class TaskbarWindow
             if (container.ActualWidth > 0)
             {
                 // Measured where the tile sits in the layout, not where the spread has moved it, or it would chase the cursor.
-                double centre = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), TaskArea).X - shift.X;
+                double centre = PlaceInRow(container) + container.ActualWidth / 2;
                 double d = (_swellX.Value - centre) / container.ActualWidth / MagnifySpread;
                 target = 1 + (amount - 1) * _swell.Value * Math.Exp(-d * d);
             }
@@ -197,16 +198,13 @@ public partial class TaskbarWindow
             tiles.Add((shift, (target - 1) * icon.ActualWidth));
         }
 
-        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Spread(tiles);
-        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
 
         // The strip is a second window to repaint, so it shows only when needed. Once it does, it stays until the swell is
         // gone: an icon at the edge of needing it would make it come and go.
         bool over = settled && _magnifyX is null;
         _overflowing = !over && (_overflowing || overflows);
         if (UsesOverflow) PlaceOverflow(_overflowing, amount);
-        if (System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds > 10) Log.Error($"[motion] TEMP took spread {System.Diagnostics.Stopwatch.GetElapsedTime(t0, t1).TotalMilliseconds:F0} strip {System.Diagnostics.Stopwatch.GetElapsedTime(t1).TotalMilliseconds:F0}");
 
         if (!settled) return;
         Theme.Frames.Stop(OnMagnifyFrame); // until the cursor moves again
@@ -217,6 +215,17 @@ public partial class TaskbarWindow
             // Back at rest: every icon at 1× and unshifted, so pixel-for-pixel drawing is crisp again.
             foreach (var (icon, _) in MagnifiedIcons()) SetIconScaling(icon, BitmapScalingMode.NearestNeighbor);
         }
+    }
+
+    private readonly List<(TranslateTransform Shift, double Extra)> _tiles = []; // kept, since it's filled on every frame
+
+    // Where the layout puts a tile, along the row. WPF's own way of asking makes several objects each time, and with every
+    // icon on every frame that soon has the memory tidied up in the middle of a movement.
+    private double PlaceInRow(Visual tile)
+    {
+        double x = 0;
+        for (var at = tile; at is not null && at != TaskArea; at = VisualTreeHelper.GetParent(at) as Visual) x += VisualTreeHelper.GetOffset(at).X;
+        return x;
     }
 
     private static void SetIconScaling(FrameworkElement icon, BitmapScalingMode mode)
