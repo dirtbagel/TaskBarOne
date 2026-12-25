@@ -25,7 +25,7 @@ public static class Native {
   // Watches a piece of the screen, picture by picture: when each new one came, and where its left edge or top of what changed is.
   public static System.Threading.Tasks.Task<string> Watch(int x, int y, int w, int h, int ms) { return System.Threading.Tasks.Task.Factory.StartNew(() => {
     IntPtr s = GetDC(IntPtr.Zero), d = CreateCompatibleDC(s), b = CreateCompatibleBitmap(s, w, h); SelectObject(d, b); byte[] now = new byte[w * h * 4], last = null; var t = System.Diagnostics.Stopwatch.StartNew();
-    var seen = new System.Collections.Generic.List<string>(); int looks = 0, firsts = 0; double before = 0, longest = 0, began = -1, end = 0;
+    var seen = new System.Collections.Generic.List<string>(); int looks = 0, firsts = 0; double began = -1, end = 0;
     while (t.ElapsedMilliseconds < ms) { DwmFlush(); BitBlt(d, 0, 0, w, h, s, x, y, 0xCC0020); GetBitmapBits(b, now.Length, now); looks++; double at = t.Elapsed.TotalMilliseconds;
       if (last != null) { long diff = 0; for (int i = 0; i < now.Length; i += 4) diff += Math.Abs(now[i] - last[i]) + Math.Abs(now[i+1] - last[i+1]) + Math.Abs(now[i+2] - last[i+2]);
         if (diff > 0) { if (began < 0) began = at; firsts++; seen.Add((int)(at - began) + ":" + diff / (w * h / 100 + 1)); end = at; } }
