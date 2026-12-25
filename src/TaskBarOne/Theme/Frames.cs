@@ -120,6 +120,7 @@ internal static class Frames
         if (Steps.Count > 0 || Stopwatch.GetTimestamp() < _keepUntil) return;
         Wanted.Reset();
         if (Debug && _count > 5) Log.Error($"[motion] {_count} beats in {_total:F0} ms, longest {_longest:F1} ms, most work {_busy:F1} ms");
+        if (Debug && _count > 5) { var g = GC.GetGCMemoryInfo(); using var me = Process.GetCurrentProcess(); Log.Error($"[motion] TEMP heap {GC.GetTotalMemory(false) >> 20} committed {g.TotalCommittedBytes >> 20} frag {g.FragmentedBytes >> 20} counts {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} allocated {GC.GetTotalAllocatedBytes() >> 20} budget {AppContext.GetData("System.GC.Gen0MaxBudget")} private {me.PrivateMemorySize64 >> 20} ws {me.WorkingSet64 >> 20} handles {me.HandleCount}"); }
     }
 
     private static void Nothing(object? sender, EventArgs e) { }
