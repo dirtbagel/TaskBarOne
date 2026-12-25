@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [memory]
+        part: [settings-dark, settings-light, menus, popups, rest, top, memory, memory-before]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
+      - if: matrix.part == 'memory-before'
+        run: git fetch --depth 1 origin main; git checkout FETCH_HEAD -- src
       # No sound here: the volume pop-up is shown as if there were some.
       - shell: pwsh
         run: (Get-Content src/TaskBarOne/TaskbarWindow.Status.cs -Raw).Replace('if (!_status.Volume.HasDevice) return;', '') | Set-Content src/TaskBarOne/TaskbarWindow.Status.cs

@@ -23,7 +23,6 @@ public partial class TaskbarWindow
         Closed += (_, _) => _barItems.Items.CollectionChanged -= onItems;
     }
 
-    private int _probe;
     private void TuckApps()
     {
         double room = LayoutGrid.ActualWidth - StatusPill.ActualWidth - StatusPill.Margin.Left;
@@ -31,14 +30,14 @@ public partial class TaskbarWindow
 
         double tile = AppSettings.Current.IconMetrics.Tile + 4; // with the space the button keeps either side
         double gap = (double)FindResource("GapWidth") + 4;
-        // Everything in the row that isn't an app: Start, widgets, stacks and the padding. Magnified icons' extra width isn't permanent.
-        double others = TaskPill.ActualWidth - _spread - TaskList.ActualWidth
-                        - (OverflowButton.Visibility == Visibility.Visible ? OverflowButton.ActualWidth : 0);
+        // Everything in the row that isn't an app: Start, widgets, stacks and the padding. Added up, not taken from the row's
+        // own width: a row too long for the bar is cut to fit, and that shorter width made it look as if there were room for
+        // one more. So one more was shown, then taken away again, over and over, which kept the bar busy and filled memory.
+        double others = TaskArea.Margin.Left + TaskArea.Margin.Right + TaskPill.BorderThickness.Left + TaskPill.BorderThickness.Right + (IsDock ? 4 : 0)
+                        + TaskArea.Children.Cast<UIElement>().Where(c => c != TaskList && c != OverflowButton).Sum(c => c.DesiredSize.Width);
         var present = _barItems.Present;
         int fit = OverflowMath.Fitting(room - others - 4, present.Select(i => i.IsGap ? gap : tile).ToList(), tile);
 
-        _probe++;
-        if (_probe < 60 || _probe % 500 == 0) Log.Error($"[probe] {_probe} grid {LayoutGrid.ActualWidth:F1} status {StatusPill.ActualWidth:F1} pill {TaskPill.ActualWidth:F1} span {Grid.GetColumnSpan(TaskPill)} list {TaskList.ActualWidth:F1} more {OverflowButton.Visibility} {OverflowButton.ActualWidth:F1} room {room:F1} others {others:F1} sum {present.Sum(i => i.IsGap ? gap : tile):F1} fit {fit}/{present.Count}");
         for (int i = 0; i < present.Count; i++) present[i].IsTucked = i >= fit;
         var tucked = present.Skip(fit).Where(i => !i.IsGap).ToList();
         OverflowButton.Visibility = tucked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

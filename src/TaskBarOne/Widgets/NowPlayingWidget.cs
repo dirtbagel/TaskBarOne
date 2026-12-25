@@ -93,8 +93,8 @@ internal sealed class NowPlayingWidget : IWidget
         var ignore = Control(Text(12, "BarTextDim"), IgnoreApp);
         ((TextBlock)ignore.Content).Text = "Ignore this app";
         ignore.ToolTip = "Now playing skips it from now on. Undo this in settings, under Widgets.";
-        ignore.Margin = new Thickness(0, -6, -6, -6);
-        var source = new DockPanel { Margin = new Thickness(0, 6, 0, 0), Children = { ignore, _app } };
+        ignore.Margin = new Thickness(0, -12, -9, -12); // its words end where the line above does
+        var source = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { ignore, _app } };
         DockPanel.SetDock(ignore, Dock.Right);
         _app.VerticalAlignment = VerticalAlignment.Center;
         _app.TextTrimming = TextTrimming.CharacterEllipsis;

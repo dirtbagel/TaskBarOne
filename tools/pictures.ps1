@@ -171,7 +171,7 @@ if ($part -like 'settings*') {
         foreach ($i in 1..14) { [Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 250; if ($i -in 2, 4, 6, 8, 10, 12) { Window "focus-$i" 'TaskBarOne settings' } }
     }
     if ($part -eq 'settings-dark') {
-        $file = Join-Path $env:TEMP 'copy.json'
+        $file = 'C:\copy.json'
         On 'General'; Click; Start-Sleep 1; On 'Save a copy…'; Click; Start-Sleep 3; [Windows.Forms.SendKeys]::SendWait("$file{ENTER}"); Start-Sleep 2
         On 'Restore…'; Click; Start-Sleep 3; [Windows.Forms.SendKeys]::SendWait("$file{ENTER}"); Start-Sleep 2; Shot 'confirm'; [Windows.Forms.SendKeys]::SendWait('{ESC}')
     }
@@ -181,10 +181,6 @@ if ($part -eq 'menus') {
     Start-Process notepad; Start-Process notepad; Start-Sleep 2
     foreach ($theme in 'Dark', 'Light') {
         Start-Bar @{ Layout = 'Dock'; Theme = $theme; Stacks = $stacks }
-        $e = Find 'Edge'
-        Point 14 ($screen.Height - 20); Click right; Start-Sleep 1
-        if (-not (Find 'Quit TaskBarOne')) { Esc; Point ([int]$e.X - 60) ([int]($e.Y + $e.Height + 2)); Click right; Start-Sleep 1 }
-        On 'Add folder stack…'; Start-Sleep -Milliseconds 400; Bottom "menu-bar-$theme"; Esc
         On 'Notepad'; Click right; Start-Sleep 1; Bottom "menu-app-$theme"; Esc
         On 'Edge'; Click right; Start-Sleep 1; On 'Group with'; Start-Sleep 1; Bottom "menu-group-with-$theme" 560; Esc
         On 'Downloads'; Click right; Start-Sleep 1; On 'Sort by name'; Start-Sleep -Milliseconds 400; Bottom "menu-stack-$theme"; Esc
@@ -192,6 +188,9 @@ if ($part -eq 'menus') {
         if ($theme -eq 'Dark') { On 'Rename group…'; Click; Start-Sleep 2; Window 'rename' 'Rename group'; [Windows.Forms.SendKeys]::SendWait('{ESC}') } else { Esc }
         On 'Divider'; Click right; Start-Sleep 1; Bottom "menu-gap-$theme"; Esc
         Stop-Bar "menus $theme"
+        Start-Bar @{ Layout = 'Bar'; Theme = $theme; Alignment = 'Center' }
+        Point 40 ($screen.Height - 20); Click right; Start-Sleep 1; On 'Add folder stack…'; Start-Sleep -Milliseconds 400; Bottom "menu-bar-$theme"; Esc
+        Stop-Bar "bar menu $theme"
     }
 }
 if ($part -eq 'popups') {
@@ -208,7 +207,7 @@ if ($part -eq 'popups') {
         On 'Network, volume and battery'; Wheel 1 120; Bottom "popup-volume-$theme"; Away; Start-Sleep 1
         $one = [Windows.Forms.NotifyIcon]::new(); $one.Icon = [Drawing.SystemIcons]::Shield; $one.Text = 'Old app'; $one.Visible = $true
         $one.ShowBalloonTip(5000, 'Backup finished', 'All 214 files were copied to the external drive.', 'Info')
-        1..25 | ForEach-Object { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }; Bottom "popup-notice-$theme"; $one.Dispose()
+        1..25 | ForEach-Object { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }; "note: notification state $([Native]::Notify())" | Out-Host; Bottom "popup-notice-$theme"; $one.Dispose()
         Stop-Bar "popups $theme"
     }
 }
@@ -242,16 +241,28 @@ for(const k of ['play','pause','nexttrack','previoustrack'])navigator.mediaSessi
     foreach ($theme in 'Dark', 'Light') { '{ "Theme": "' + $theme + '" }' | Set-Content (Join-Path $data 'settings.json'); $app = Start-Process $exe '--test' -PassThru; Start-Sleep 6; Window "welcome-$theme" 'TaskBarOne has a new look'; Shot "welcome-full-$theme"; Stop-Bar "welcome $theme" }
 }
 
-if ($part -eq 'memory') { & {
-    function Say($when) { $q = Get-Process -Id $app.Id; "note: $when private $([int]($q.PrivateMemorySize64 / 1MB)) MB, working set $([int]($q.WorkingSet64 / 1MB)) MB, handles $($q.HandleCount)" | Out-Host }
+if ($part -eq 'top') {
+    # The bar at the top, and larger than usual: pop-ups hang below it, at their own size.
+    Start-Process notepad; Start-Sleep 2
+    Start-Bar @{ Layout = 'Dock'; Position = 'Top'; BarSize = 1.3; Stacks = @(@{ Path = "$folder"; Sort = 'Newest'; View = 'Grid' }); Widgets = @(@{ Id = 'system'; Enabled = $true; Side = 'Apps' }) }
+    function Top($name) { Cut $name 0 0 $screen.Width 480 }
+    On 'Notepad'; Start-Sleep 2; Top 'top-previews'; Click right; Start-Sleep 1; Top 'top-menu'; Esc
+    On 'Downloads'; Start-Sleep 2; Top 'top-tip'; Click; Start-Sleep 2; Top 'top-grid'; Point 60 600; Click; Start-Sleep 1
+    On 'RAM'; Start-Sleep 2; Top 'top-system'; Away
+    On 'Show hidden icons'; Click; Start-Sleep 2; Top 'top-tray'; Point 60 600; Click; Start-Sleep 1
+    On 'Network, volume and battery'; Wheel 1 120; Top 'top-volume'
+    Stop-Bar 'top'
+}
+if ($part -like 'memory*') {
+    # A row of icons that nearly fits, at several sizes of the bar: memory has to stand still.
     $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
-    Pins $usual; Start-Bar @{ IconSize = 'Large' }; Say 'usual pins'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'usual'
     Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
-    Start-Bar @{ IconSize = 'Large' }; Say 'many pins'; $c = (Get-Process -Id $app.Id).CPU; Start-Sleep 10; Say '10 s later'; "note: processor $([int](((Get-Process -Id $app.Id).CPU - $c) * 10))% of one core" | Out-Host; foreach ($i in 1..6) { Bottom "loop-$i" 110 }; Stop-Bar 'many'; return
-    Start-Process msinfo32; Start-Sleep 5; Say 'msinfo32 open'; Start-Process taskmgr; Start-Sleep 6; Say 'taskmgr open'; Start-Sleep 10; Say '10 s later'; Bottom 'many-pins' 160; Stop-Bar 'many'
-    Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with taskmgr open'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'many, taskmgr'
-    Get-Process taskmgr | Stop-Process -Force; Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with msinfo32 only'; Stop-Bar 'many, msinfo32'
-} }
+    foreach ($size in 0.96, 0.98, 1, 1.01, 1.02, 1.03, 1.04, 1.06) {
+        Start-Bar @{ IconSize = 'Large'; BarSize = $size }
+        $q = Get-Process -Id $app.Id; $m = $q.PrivateMemorySize64; $c = $q.CPU; Start-Sleep 4; $q.Refresh()
+        "note: size $size private $([int]($m / 1MB)) then $([int]($q.PrivateMemorySize64 / 1MB)) MB, processor $([int](($q.CPU - $c) * 25))% of one core" | Out-Host
+        Stop-Process -Id $app.Id -Force; Start-Sleep 1 }
+}
 
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window|\[motion\]' }
 
