@@ -44,6 +44,9 @@
     <!-- The segments GC that ships with the runtime (clrgc.dll) keeps ~4.5 MB less private memory than the
          default regions GC for a heap this small, at no CPU cost. -->
     <RuntimeHostConfigurationOption Include="System.GC.Name" Value="clrgc.dll" />
+    <!-- Left alone, the GC lets the crumbs of animations pile up to the size of the processor's cache, tens of MB, before
+         it sweeps, and keeps that memory. Sweeping every 4 MB takes no time with so little to go through. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
   </ItemGroup>
 
   <ItemGroup>
