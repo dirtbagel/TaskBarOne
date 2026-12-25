@@ -23,6 +23,7 @@ public partial class TaskbarWindow
         Closed += (_, _) => _barItems.Items.CollectionChanged -= onItems;
     }
 
+    private int _probe;
     private void TuckApps()
     {
         double room = LayoutGrid.ActualWidth - StatusPill.ActualWidth - StatusPill.Margin.Left;
@@ -36,6 +37,8 @@ public partial class TaskbarWindow
         var present = _barItems.Present;
         int fit = OverflowMath.Fitting(room - others - 4, present.Select(i => i.IsGap ? gap : tile).ToList(), tile);
 
+        _probe++;
+        if (_probe < 60 || _probe % 500 == 0) Log.Error($"[probe] {_probe} grid {LayoutGrid.ActualWidth:F1} status {StatusPill.ActualWidth:F1} pill {TaskPill.ActualWidth:F1} span {Grid.GetColumnSpan(TaskPill)} list {TaskList.ActualWidth:F1} more {OverflowButton.Visibility} {OverflowButton.ActualWidth:F1} room {room:F1} others {others:F1} sum {present.Sum(i => i.IsGap ? gap : tile):F1} fit {fit}/{present.Count}");
         for (int i = 0; i < present.Count; i++) present[i].IsTucked = i >= fit;
         var tucked = present.Skip(fit).Where(i => !i.IsGap).ToList();
         OverflowButton.Visibility = tucked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

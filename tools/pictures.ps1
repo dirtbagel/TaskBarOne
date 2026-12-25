@@ -242,16 +242,16 @@ for(const k of ['play','pause','nexttrack','previoustrack'])navigator.mediaSessi
     foreach ($theme in 'Dark', 'Light') { '{ "Theme": "' + $theme + '" }' | Set-Content (Join-Path $data 'settings.json'); $app = Start-Process $exe '--test' -PassThru; Start-Sleep 6; Window "welcome-$theme" 'TaskBarOne has a new look'; Shot "welcome-full-$theme"; Stop-Bar "welcome $theme" }
 }
 
-if ($part -eq 'memory') {
+if ($part -eq 'memory') { & {
     function Say($when) { $q = Get-Process -Id $app.Id; "note: $when private $([int]($q.PrivateMemorySize64 / 1MB)) MB, working set $([int]($q.WorkingSet64 / 1MB)) MB, handles $($q.HandleCount)" | Out-Host }
     $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
     Pins $usual; Start-Bar @{ IconSize = 'Large' }; Say 'usual pins'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'usual'
     Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
-    Start-Bar @{ IconSize = 'Large' }; Say 'many pins'; Start-Sleep 10; Say '10 s later'
+    Start-Bar @{ IconSize = 'Large' }; Say 'many pins'; $c = (Get-Process -Id $app.Id).CPU; Start-Sleep 10; Say '10 s later'; "note: processor $([int](((Get-Process -Id $app.Id).CPU - $c) * 10))% of one core" | Out-Host; foreach ($i in 1..6) { Bottom "loop-$i" 110 }; Stop-Bar 'many'; return
     Start-Process msinfo32; Start-Sleep 5; Say 'msinfo32 open'; Start-Process taskmgr; Start-Sleep 6; Say 'taskmgr open'; Start-Sleep 10; Say '10 s later'; Bottom 'many-pins' 160; Stop-Bar 'many'
     Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with taskmgr open'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'many, taskmgr'
     Get-Process taskmgr | Stop-Process -Force; Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with msinfo32 only'; Stop-Bar 'many, msinfo32'
-}
+} }
 
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window|\[motion\]' }
 
