@@ -17,7 +17,11 @@ public partial class TaskbarWindow
 
     private void InitStatusArea()
     {
-        _flyoutCloses.Tick += (_, _) => TrayFlyout.IsOpen = false;
+        _flyoutCloses.Tick += (_, _) =>
+        {
+            _flyoutCloses.Stop();
+            if (!_flyoutHeld) TrayFlyout.IsOpen = false;
+        };
         Closed += (_, _) => _flyoutCloses.Stop();
         NetworkIcon.DataContext = _status.Network;
         VolumeIcon.DataContext = _status.Volume;
