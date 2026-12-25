@@ -96,7 +96,7 @@ public partial class SettingsWindow : Window
         ShowSeconds.IsChecked = _settings.ShowSeconds;
         ShowDate.IsChecked = _settings.ShowDate;
         StartWithWindows.IsChecked = _settings.StartWithWindows;
-        StartWithWindows.IsEnabled = !Edition.IsTest;
+        StartRow.IsEnabled = !Edition.IsTest;
         ShowOnAllDisplays.IsChecked = _settings.ShowOnAllDisplays;
         MatchPhysicalSize.IsChecked = _settings.MatchPhysicalSize;
         (_settings.AppsOnTaskbars == AppsOnTaskbarsOption.WhereOpen ? AppsWhereOpen : AppsAll).IsChecked = true;

@@ -281,7 +281,7 @@
         <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
         <Border Style="{StaticResource CardBox}">
         <StackPanel>
-            <s:SettingRow Title="Start with Windows" Hint="Open TaskBarOne when you sign in">
+            <s:SettingRow x:Name="StartRow" Title="Start with Windows" Hint="Open TaskBarOne when you sign in">
                 <CheckBox x:Name="StartWithWindows" Style="{StaticResource Toggle}" Click="Toggle_Click" />
             </s:SettingRow>
         </StackPanel>
