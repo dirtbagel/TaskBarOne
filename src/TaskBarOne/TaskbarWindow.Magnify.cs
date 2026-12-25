@@ -33,6 +33,7 @@ public partial class TaskbarWindow
     private double _heldX;                     // the same without the tremor of the hand on the mouse
     private Follower _swellX = new(quickness: 70); // where the swell is, a hair behind that
     private Follower _swell = new(quickness: 24); // how much of it there is, 0 to 1
+    private bool _swellRests;                  // it's fully there, and still
     private bool _magnifying;                  // some icon is grown, or about to be
 
     private void InitMagnify()
@@ -52,6 +53,9 @@ public partial class TaskbarWindow
     {
         _magnifyX = _resizing ? null : x;
         if (_magnifyX is null && !_magnifying) return;
+        // At rest, and only the hand trembled: there's nothing to work out again.
+        if (_swellRests && _magnifyX is double near && Curves.Towed(_heldX, near, Tremor) == _heldX) return;
+        _swellRests = false;
         if (!_magnifying && _magnifyX is double entry) _swellX.Put(_heldX = entry); // it rises where the cursor came in
         _magnifying = true;
         Theme.Frames.Start(OnMagnifyFrame);
@@ -203,6 +207,7 @@ public partial class TaskbarWindow
 
         if (!settled) return;
         Theme.Frames.Stop(OnMagnifyFrame); // until the cursor moves again
+        _swellRests = _magnifyX is not null;
         if (_magnifyX is null)
         {
             _magnifying = false;
