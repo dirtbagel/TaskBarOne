@@ -1,7 +1,7 @@
 param($part)
 # Runs the test copy with several settings and photographs each. For GitHub's Windows machine only.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type -ReferencedAssemblies System.Drawing.Primitives @'
+Add-Type -ReferencedAssemblies System.Drawing.Primitives, System.Collections, System.Runtime, System.Threading, System.Runtime.InteropServices, System.Linq @'
 using System; using System.Runtime.InteropServices;
 public static class Native {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);
