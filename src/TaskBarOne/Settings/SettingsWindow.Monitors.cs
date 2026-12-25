@@ -25,7 +25,11 @@ public partial class SettingsWindow
             {
                 Style = (Style)FindResource("Toggle"), IsChecked = get(_settings.OptionsFor(id)),
             };
-            toggle.Click += (_, _) => _settings.SetMonitorOptions(with(_settings.OptionsFor(id), toggle.IsChecked == true));
+            toggle.Click += (_, _) =>
+            {
+                _settings.SetMonitorOptions(with(_settings.OptionsFor(id), toggle.IsChecked == true));
+                ShowWhatApplies();
+            };
 
             host.Children.Add(new SettingRow
             {

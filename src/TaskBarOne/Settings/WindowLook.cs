@@ -9,6 +9,21 @@ namespace TaskBarOne.Settings;
 /// <summary>Gives a window's title bar the window's own colour, so the two are one surface, and keeps it so while the look changes.</summary>
 internal static class WindowLook
 {
+    /// <summary>A small window that asks one thing, made of the same parts as settings.</summary>
+    public static void MakeDialog(Window window)
+    {
+        window.ResizeMode = ResizeMode.NoResize;
+        window.SizeToContent = SizeToContent.WidthAndHeight;
+        window.ShowInTaskbar = false;
+        window.UseLayoutRounding = true;
+        window.FontSize = 13;
+        TextOptions.SetTextFormattingMode(window, TextFormattingMode.Display);
+        window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Settings/Controls.xaml", UriKind.Relative) });
+        window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "WindowBackground");
+        window.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BarText");
+        Follow(window);
+    }
+
     public static void Follow(Window window)
     {
         window.SourceInitialized += (_, _) => Colour(window);

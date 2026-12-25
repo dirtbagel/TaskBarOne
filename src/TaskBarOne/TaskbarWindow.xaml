@@ -24,22 +24,27 @@
         <!-- A notification-area icon; mouse input is passed through to the app that owns it. -->
         <DataTemplate x:Key="TrayIconTemplate" DataType="{x:Type tray:NotifyIcon}">
             <!-- The icon's size is set in code: whole device pixels through the bar's scaling, so it isn't resampled. -->
-            <Border Width="28" Height="32" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
+            <theme:HoverTile Width="28" Height="32" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
                     MouseEnter="TrayIcon_MouseEnter" MouseLeave="TrayIcon_MouseLeave" MouseMove="TrayIcon_MouseMove"
                     MouseDown="TrayIcon_MouseDown" MouseUp="TrayIcon_MouseUp" Loaded="TrayIcon_Loaded">
                 <Image Source="{Binding Icon}" Width="{DynamicResource TrayIconSize}" Height="{DynamicResource TrayIconSize}"
                        RenderOptions.BitmapScalingMode="HighQuality" />
-            </Border>
+            </theme:HoverTile>
         </DataTemplate>
+
+        <!-- What a screen reader calls it. -->
+        <Style x:Key="TrayIconName" TargetType="ContentPresenter">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        </Style>
 
         <!-- The same, larger, for the hidden-icons flyout, which has room to spare. -->
         <DataTemplate x:Key="TrayFlyoutIconTemplate" DataType="{x:Type tray:NotifyIcon}">
-            <Border Width="36" Height="36" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
+            <theme:HoverTile Width="36" Height="36" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
                     MouseEnter="TrayIcon_MouseEnter" MouseLeave="TrayIcon_MouseLeave" MouseMove="TrayIcon_MouseMove"
                     MouseDown="TrayIcon_MouseDown" MouseUp="TrayIcon_MouseUp" Loaded="TrayIcon_Loaded">
                 <!-- 16, the size apps draw them for: stretched to fill the space they went soft. -->
                 <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
-            </Border>
+            </theme:HoverTile>
         </DataTemplate>
     </appbar:AppBarWindow.Resources>
 
@@ -50,7 +55,7 @@
                 <!-- Only while an update is ready (TaskbarWindow.Updates.cs). -->
                 <MenuItem x:Name="UpdateMenuItem" Visibility="Collapsed" Click="Update_Click" />
                 <Separator x:Name="UpdateMenuLine" Visibility="Collapsed" />
-                <MenuItem Header="TaskBarOne settings…" Click="Settings_Click" />
+                <MenuItem Header="TaskBarOne settings" Click="Settings_Click" />
                 <MenuItem Header="Add folder stack…" Click="AddStack_Click" />
                 <MenuItem Header="Add divider" Click="AddDivider_Click" />
                 <MenuItem Header="Add spacer" Click="AddSpacer_Click" />
@@ -334,7 +339,7 @@
                     </TextBlock>
                 </Button>
 
-                <ItemsControl x:Name="TrayList" Focusable="False" ItemTemplate="{StaticResource TrayIconTemplate}">
+                <ItemsControl x:Name="TrayList" Focusable="False" ItemTemplate="{StaticResource TrayIconTemplate}" ItemContainerStyle="{StaticResource TrayIconName}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -372,102 +377,12 @@
                 </Button>
 
                 <!-- Show desktop: a thin sliver at the very edge, as stock. -->
-                <Border x:Name="ShowDesktopSliver" Width="10" Margin="2,6,0,6" Style="{StaticResource HoverTile}" CornerRadius="4,0,0,4"
+                <theme:HoverTile x:Name="ShowDesktopSliver" Width="10" Margin="2,6,0,6" Style="{StaticResource HoverTile}" CornerRadius="4,0,0,4"
                         ToolTip="Show desktop" MouseLeftButtonUp="ShowDesktop_Click">
                     <Rectangle Width="1" HorizontalAlignment="Left" Margin="0,4" Fill="{DynamicResource BarEdge}" />
-                </Border>
+                </theme:HoverTile>
             </StackPanel>
             </theme:Surface>
-
-            <!-- The Grid in each pop-up stays still while the surface in it rises: Windows places a pop-up by where its first
-                 element is, so one that moved itself ended up lower than it should. -->
-            <!-- Widget details, while a widget is hovered. -->
-            <Popup x:Name="WidgetFlyout" Placement="Top" StaysOpen="True" AllowsTransparency="True"
-                   VerticalOffset="-4">
-                <Grid>
-                <theme:Surface x:Name="WidgetFlyoutBody" Style="{StaticResource Flyout}" Padding="12" TextElement.FontSize="12.5" />
-                </Grid>
-            </Popup>
-
-            <!-- A folder stack's files as a grid, for a stack set to show one. -->
-            <Popup x:Name="StackFlyout" StaysOpen="False" AllowsTransparency="True"
-                   Closed="StackFlyout_Closed">
-                <Grid>
-                <theme:Surface Style="{StaticResource Flyout}">
-                    <DockPanel Width="460">
-                        <DockPanel DockPanel.Dock="Top" Margin="6,2,2,6">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,4" Margin="0,-6" Click="StackOpenFolder_Click">
-                                <TextBlock Text="Open in File Explorer" FontSize="12" Foreground="{DynamicResource Accent}" />
-                            </Button>
-                            <TextBlock x:Name="StackTitle" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BarText}"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <TextBlock x:Name="StackEmpty" DockPanel.Dock="Top" Margin="6,8,6,10" FontSize="12.5" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource BarTextDim}" Visibility="Collapsed" />
-                        <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <WrapPanel x:Name="StackItems" Orientation="Horizontal" />
-                        </ScrollViewer>
-                    </DockPanel>
-                </theme:Surface>
-                </Grid>
-            </Popup>
-
-            <!-- Apps the bar has no room for, by name. -->
-            <Popup x:Name="OverflowFlyout" StaysOpen="False" AllowsTransparency="True" Closed="OverflowFlyout_Closed">
-                <Grid>
-                <theme:Surface Style="{StaticResource Flyout}" Padding="5">
-                    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <ItemsControl x:Name="OverflowList" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type tasks:BarItem}">
-                                <Button Style="{StaticResource BarButton}" Click="OverflowItem_Click" PreviewMouseLeftButtonDown="OverflowItem_Press"
-                                        PreviewMouseRightButtonUp="Task_RightClick" Padding="9,7" Margin="-2,-6" AutomationProperties.Name="{Binding AppName}">
-                                    <StackPanel Orientation="Horizontal" Width="220">
-                                        <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <TextBlock Text="{Binding AppName}" FontSize="13" Margin="10,0,0,0" Width="176" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <Ellipse x:Name="Open" Width="5" Height="5" Fill="{Binding MarkerBrush}" VerticalAlignment="Center"
-                                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    </ScrollViewer>
-                </theme:Surface>
-                </Grid>
-            </Popup>
-
-            <!-- The volume, for a moment after scrolling over the speaker. -->
-            <Popup x:Name="VolumeFlyout" PlacementTarget="{Binding ElementName=StatusButton}" Placement="Top" AllowsTransparency="True">
-                <Grid>
-                <theme:Surface Style="{StaticResource Flyout}" Padding="14,10">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="VolumeFlyoutGlyph" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Width="20" />
-                        <Border Background="{DynamicResource Track}" CornerRadius="2" Width="130" Height="4" Margin="10,0" VerticalAlignment="Center">
-                            <Border x:Name="VolumeFlyoutBar" Background="{DynamicResource Accent}" CornerRadius="2" HorizontalAlignment="Left" Width="0" />
-                        </Border>
-                        <TextBlock x:Name="VolumeFlyoutText" FontSize="12.5" Width="34" TextAlignment="Right" VerticalAlignment="Center" />
-                    </StackPanel>
-                </theme:Surface>
-                </Grid>
-            </Popup>
-
-            <!-- Hidden icons flyout. -->
-            <Popup x:Name="TrayFlyout" PlacementTarget="{Binding ElementName=ChevronButton}" Placement="Top"
-                   StaysOpen="False" AllowsTransparency="True" VerticalOffset="-4"
-                   HorizontalOffset="-90" Opened="TrayFlyout_Opened" Closed="TrayFlyout_Closed">
-                <Grid>
-                <theme:Surface Style="{StaticResource Flyout}" Padding="6">
-                    <ItemsControl x:Name="HiddenTrayList" Focusable="False" ItemTemplate="{StaticResource TrayFlyoutIconTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" MaxWidth="200" ItemHeight="38" ItemWidth="38" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </theme:Surface>
-                </Grid>
-            </Popup>
         </Grid>
 
         <!-- Auto-hide's "keep clock visible": stays in the corner while the rest is hidden. -->
@@ -486,5 +401,94 @@
                SnapsToDevicePixels="True" IsHitTestVisible="False" />
     <!-- Auto-hide trigger along the bottom edge: almost clear, since fully clear pixels don't get the mouse. -->
     <Rectangle x:Name="HotEdge" VerticalAlignment="Bottom" Height="2" Fill="#01000000" Visibility="Collapsed" />
+
+    <!-- The pop-ups are outside Root as well: inside it they were scaled with the bar, so their text came out large and soft. -->
+    <!-- The Grid in each pop-up stays still while the surface in it rises: Windows places a pop-up by where its first
+         element is, so one that moved itself ended up lower than it should. -->
+    <!-- Widget details, while a widget is hovered. -->
+    <Popup x:Name="WidgetFlyout" StaysOpen="True" AllowsTransparency="True">
+        <Grid>
+        <theme:Surface x:Name="WidgetFlyoutBody" Style="{StaticResource Flyout}" Padding="14,12" TextElement.FontSize="13" />
+        </Grid>
+    </Popup>
+
+    <!-- A folder stack's files as a grid, for a stack set to show one. -->
+    <Popup x:Name="StackFlyout" StaysOpen="False" AllowsTransparency="True"
+           Closed="StackFlyout_Closed">
+        <Grid>
+        <theme:Surface Style="{StaticResource Flyout}">
+            <DockPanel Width="440">
+                <DockPanel DockPanel.Dock="Top" Margin="8,2,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,5" Margin="0,-6" Click="StackOpenFolder_Click">
+                        <TextBlock Text="Open in File Explorer" FontSize="12" Foreground="{DynamicResource Accent}" />
+                    </Button>
+                    <TextBlock x:Name="StackTitle" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BarText}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock x:Name="StackEmpty" DockPanel.Dock="Top" Margin="8,4,8,10" FontSize="13" TextWrapping="Wrap"
+                           Foreground="{DynamicResource BarTextDim}" Visibility="Collapsed" />
+                <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <WrapPanel x:Name="StackItems" Orientation="Horizontal" />
+                </ScrollViewer>
+            </DockPanel>
+        </theme:Surface>
+        </Grid>
+    </Popup>
+
+    <!-- Apps the bar has no room for, by name. -->
+    <Popup x:Name="OverflowFlyout" StaysOpen="False" AllowsTransparency="True" Closed="OverflowFlyout_Closed">
+        <Grid>
+        <theme:Surface Style="{StaticResource Flyout}" Padding="5">
+            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="OverflowList" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type tasks:BarItem}">
+                        <Button Style="{StaticResource BarButton}" Click="OverflowItem_Click" PreviewMouseLeftButtonDown="OverflowItem_Press"
+                                PreviewMouseRightButtonUp="Task_RightClick" Padding="9,7" Margin="-2,-6" AutomationProperties.Name="{Binding AppName}">
+                            <StackPanel Orientation="Horizontal" Width="220">
+                                <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="{Binding AppName}" FontSize="13" Margin="10,0,8,0" Width="168" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Ellipse x:Name="Open" Width="6" Height="6" Fill="{Binding MarkerBrush}" VerticalAlignment="Center"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </ScrollViewer>
+        </theme:Surface>
+        </Grid>
+    </Popup>
+
+    <!-- The volume, for a moment after scrolling over the speaker. -->
+    <Popup x:Name="VolumeFlyout" PlacementTarget="{Binding ElementName=StatusButton}" AllowsTransparency="True">
+        <Grid>
+        <theme:Surface Style="{StaticResource Flyout}" Padding="14,10">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="VolumeFlyoutGlyph" Style="{StaticResource Glyph}" FontSize="16" Width="20" />
+                <Border Background="{DynamicResource Track}" CornerRadius="2" Width="130" Height="4" Margin="10,0" VerticalAlignment="Center">
+                    <Border x:Name="VolumeFlyoutBar" Background="{DynamicResource Accent}" CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                </Border>
+                <TextBlock x:Name="VolumeFlyoutText" FontSize="13" Width="36" TextAlignment="Right" VerticalAlignment="Center" />
+            </StackPanel>
+        </theme:Surface>
+        </Grid>
+    </Popup>
+
+    <!-- Hidden icons flyout. -->
+    <Popup x:Name="TrayFlyout" PlacementTarget="{Binding ElementName=ChevronButton}"
+           StaysOpen="False" AllowsTransparency="True" Opened="TrayFlyout_Opened" Closed="TrayFlyout_Closed">
+        <Grid>
+        <theme:Surface Style="{StaticResource Flyout}" Padding="6">
+            <ItemsControl x:Name="HiddenTrayList" ItemContainerStyle="{StaticResource TrayIconName}" Focusable="False" ItemTemplate="{StaticResource TrayFlyoutIconTemplate}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" MaxWidth="200" ItemHeight="38" ItemWidth="38" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </theme:Surface>
+        </Grid>
+    </Popup>
     </Grid>
 </appbar:AppBarWindow>

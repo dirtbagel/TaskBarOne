@@ -21,10 +21,6 @@ public partial class TaskbarWindow
         NotifyCollectionChangedEventHandler onItems = (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, TuckApps);
         _barItems.Items.CollectionChanged += onItems;
         Closed += (_, _) => _barItems.Items.CollectionChanged -= onItems;
-        OverflowFlyout.Placement = PlacementMode.Custom;
-        OverflowFlyout.PlacementTarget = OverflowButton;
-        OverflowFlyout.CustomPopupPlacementCallback = (popup, target, _) =>
-            [new(new Point(Math.Round((target.Width - popup.Width) / 2), Math.Round(IsTop ? target.Height : -popup.Height)), PopupPrimaryAxis.Horizontal)];
     }
 
     private void TuckApps()
@@ -34,9 +30,11 @@ public partial class TaskbarWindow
 
         double tile = AppSettings.Current.IconMetrics.Tile + 4; // with the space the button keeps either side
         double gap = (double)FindResource("GapWidth") + 4;
-        // Everything in the row that isn't an app: Start, widgets, stacks and the padding. Magnified icons' extra width isn't permanent.
-        double others = TaskPill.ActualWidth - _spread - TaskList.ActualWidth
-                        - (OverflowButton.Visibility == Visibility.Visible ? OverflowButton.ActualWidth : 0);
+        // Everything in the row that isn't an app: Start, widgets, stacks and the padding. Added up, not taken from the row's
+        // own width: a row too long for the bar is cut to fit, and that shorter width made it look as if there were room for
+        // one more. So one more was shown, then taken away again, over and over, which kept the bar busy and filled memory.
+        double others = TaskArea.Margin.Left + TaskArea.Margin.Right + TaskPill.BorderThickness.Left + TaskPill.BorderThickness.Right + (IsDock ? 4 : 0)
+                        + TaskArea.Children.Cast<UIElement>().Where(c => c != TaskList && c != OverflowButton).Sum(c => c.DesiredSize.Width);
         var present = _barItems.Present;
         int fit = OverflowMath.Fitting(room - others - 4, present.Select(i => i.IsGap ? gap : tile).ToList(), tile);
 

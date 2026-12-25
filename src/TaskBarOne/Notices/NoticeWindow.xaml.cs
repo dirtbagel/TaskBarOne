@@ -34,7 +34,7 @@ public partial class NoticeWindow : Window
         Picture.Source = balloon.Icon;
         Picture.Visibility = balloon.Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
-        SourceInitialized += (_, _) => WindowChrome.MakeFlyout(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => WindowChrome.KeepOutOfTheWay(new WindowInteropHelper(this).Handle);
         SizeChanged += (_, _) => Place();
         _time.Interval = TimeSpan.FromMilliseconds(Math.Clamp(balloon.Timeout, 5000, 30000));
         _time.Tick += (_, _) => Finish(BalloonVisibility.TimedOut);
@@ -108,10 +108,10 @@ public partial class NoticeWindow : Window
         var work = info.rcWork;
 
         var dpi = VisualTreeHelper.GetDpi(this);
-        int gap = (int)(12 * dpi.DpiScaleX);
+        // The room for its shadow is part of the window, and is what keeps it off the bar and the screen's edge.
         int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
-        int y = _barOnTop ? Math.Max(work.Top, b.Bottom) + gap : Math.Min(work.Bottom, b.Top) - h - gap;
-        SetWindowPos(hwnd, new IntPtr(-1), work.Right - w - gap + (int)(Slide * dpi.DpiScaleX), y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        int y = _barOnTop ? Math.Max(work.Top, b.Bottom) : Math.Min(work.Bottom, b.Top) - h;
+        SetWindowPos(hwnd, new IntPtr(-1), work.Right - w + (int)(Slide * dpi.DpiScaleX), y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;

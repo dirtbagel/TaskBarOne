@@ -26,6 +26,9 @@ public partial class TaskbarWindow
         _rowSettled.Tick += (_, _) =>
         {
             _rowSettled.Stop();
+            // Other icons are near the cursor now, though it hasn't moved.
+            _swellRests = false;
+            if (_magnifying) Theme.Frames.Start(OnMagnifyFrame);
             foreach (var item in _barItems.Items) if (Container(item) is { } c) SmoothIcon(c, false);
         };
         Closed += (_, _) =>

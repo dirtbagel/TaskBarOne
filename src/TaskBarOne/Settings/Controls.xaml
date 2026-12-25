@@ -34,9 +34,9 @@
                 <ControlTemplate TargetType="s:SettingRow">
                     <Grid>
                         <Rectangle x:Name="Line" Height="1" Fill="{DynamicResource Line}" Margin="14,0" VerticalAlignment="Top" />
-                        <DockPanel Margin="14,10" MinHeight="32" LastChildFill="True">
+                        <DockPanel Margin="14,10" MinHeight="34" LastChildFill="True">
                             <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
-                            <StackPanel VerticalAlignment="Center">
+                            <StackPanel x:Name="Words" VerticalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="HintText" Text="{TemplateBinding Hint}" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{DynamicResource BarTextDim}" Margin="0,1,0,0" />
@@ -46,7 +46,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsFirst" Value="True"><Setter TargetName="Line" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Hint" Value=""><Setter TargetName="HintText" Property="Visibility" Value="Collapsed" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Words" Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -104,8 +104,11 @@
                             </Track.Thumb>
                         </Track>
                         <TextBlock Text="{TemplateBinding ValueText}" Width="42" TextAlignment="Right" VerticalAlignment="Center"
-                                   FontSize="12" Foreground="{DynamicResource BarTextDim}" />
+                                   FontSize="12" Margin="0,1,0,0" Foreground="{DynamicResource BarTextDim}" />
                     </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -121,7 +124,7 @@
     </Style>
     <Style x:Key="Segment" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource BarText}" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource SmallFocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
@@ -136,7 +139,9 @@
                             <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
                             <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
                         </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" /></Trigger>
                         <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chosen" Property="Visibility" Value="Visible" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -157,7 +162,7 @@
                         <Border x:Name="Marker" Width="3" Height="6" CornerRadius="1.5" Background="{DynamicResource Accent}"
                                 HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="13,0">
-                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="16" Width="30" VerticalAlignment="Center" />
+                            <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Glyph}" FontSize="16" Width="30" />
                             <ContentPresenter VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
@@ -179,7 +184,7 @@
 
     <!-- A switch, like Windows 11's; the knob slides. -->
     <Style x:Key="Toggle" TargetType="CheckBox">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource SwitchFocusRing}" />
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="Template">
             <Setter.Value>
@@ -187,14 +192,16 @@
                     <Grid Width="40" Height="20" Background="Transparent">
                         <Border x:Name="Off" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SwitchEdge}" Background="{DynamicResource Field}" />
                         <Border x:Name="On" CornerRadius="10" Background="{DynamicResource Accent}" Opacity="0" />
-                        <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource BarTextDim}" HorizontalAlignment="Left" Margin="4,0">
-                            <Ellipse.RenderTransform><TranslateTransform x:Name="Slide" /></Ellipse.RenderTransform>
-                        </Ellipse>
+                        <!-- The knob grows about its middle, so it stays centred in its end of the switch. -->
+                        <Grid Width="14" Height="14" HorizontalAlignment="Left" Margin="3,0">
+                            <Grid.RenderTransform><TranslateTransform x:Name="Slide" /></Grid.RenderTransform>
+                            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource BarTextDim}" />
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Knob" Property="Width" Value="13" />
-                            <Setter TargetName="Knob" Property="Height" Value="13" />
+                            <Setter TargetName="Knob" Property="Width" Value="14" />
+                            <Setter TargetName="Knob" Property="Height" Value="14" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}" />
@@ -219,6 +226,7 @@
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -230,7 +238,8 @@
         <Setter Property="Background" Value="{DynamicResource Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
         <Setter Property="Padding" Value="14,6" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Height" Value="33" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource SmallFocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -245,7 +254,7 @@
                             <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -266,14 +275,25 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
         <Setter Property="Background" Value="{DynamicResource Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FieldEdge}" />
+        <Setter Property="Height" Value="33" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                            CornerRadius="{StaticResource SmallRadius}" Padding="6,5">
-                        <ScrollViewer x:Name="PART_ContentHost" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource SmallRadius}" />
+                        <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource SmallRadius}" Opacity="0" IsHitTestVisible="False" />
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="7,0" VerticalAlignment="Center" />
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsKeyboardFocused" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="{StaticResource OffOpacity}" /></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -283,7 +303,7 @@
 
     <!-- A colour to pick: a dot, with a ring round the one in use. -->
     <Style x:Key="Swatch" TargetType="RadioButton">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource RoundFocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">

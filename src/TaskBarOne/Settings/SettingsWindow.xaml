@@ -37,7 +37,7 @@
     </StackPanel>
 
     <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-    <Grid Margin="16,14,22,24">
+    <Grid Margin="16,14,28,24">
     <StackPanel x:Name="LookPage">
         <TextBlock Text="Look" Style="{StaticResource PageTitle}" />
         <s:LookGallery />
@@ -112,7 +112,7 @@
             </s:SettingRow>
         </StackPanel>
         </Border>
-        <TextBlock x:Name="WindowMotionNote" Text="These follow Windows' own animation effects, which are off now." Style="{StaticResource Note}" Margin="2,8,0,0" />
+        <TextBlock x:Name="WindowMotionNote" Text="This follows Windows' own animation effects, which are off now." Style="{StaticResource Note}" Margin="2,8,0,0" />
     </StackPanel>
 
     <StackPanel x:Name="BarPage" Visibility="Collapsed">
@@ -164,7 +164,7 @@
             <s:SettingRow Title="Magnify on hover" Hint="Icons near the cursor grow">
                 <CheckBox x:Name="Magnify" Style="{StaticResource Toggle}" Click="Toggle_Click" />
             </s:SettingRow>
-            <s:SettingRow Title="How much">
+            <s:SettingRow x:Name="MagnifyRow" Title="How much">
                 <s:SettingSlider x:Name="MagnifyAmount" Format="{}{0:0.0}×" Minimum="1.2" Maximum="2" ValueChanged="Slider_Changed" />
             </s:SettingRow>
         </StackPanel>
@@ -196,7 +196,7 @@
             <StackPanel x:Name="AutoHideMonitors" />
         </Border>
         <TextBlock Text="Behaviour" Style="{StaticResource SectionTitle}" />
-        <Border Style="{StaticResource CardBox}">
+        <Border x:Name="AutoHideCard" Style="{StaticResource CardBox}">
         <StackPanel>
             <s:SettingRow Title="Keep the clock visible" Hint="A small clock stays in the corner">
                 <CheckBox x:Name="KeepClockVisible" Style="{StaticResource Toggle}" Click="Toggle_Click" />
@@ -250,7 +250,7 @@
             <s:SettingRow Title="Taskbar on every display">
                 <CheckBox x:Name="ShowOnAllDisplays" Style="{StaticResource Toggle}" Click="Toggle_Click" />
             </s:SettingRow>
-            <s:SettingRow Title="Show apps on">
+            <s:SettingRow x:Name="AppsRow" Title="Show apps on">
                 <Border Style="{StaticResource Segments}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="AppsAll" GroupName="Apps" Content="All taskbars" Style="{StaticResource Segment}" Checked="Apps_Checked" />
@@ -258,7 +258,7 @@
                     </StackPanel>
                 </Border>
             </s:SettingRow>
-            <s:SettingRow Title="Same physical size on every display" Hint="Matches the main display's taskbar, using each monitor's real size">
+            <s:SettingRow x:Name="PhysicalSizeRow" Title="Same physical size on every display" Hint="Matches the main display's taskbar, using each monitor's real size">
                 <CheckBox x:Name="MatchPhysicalSize" Style="{StaticResource Toggle}" Click="Toggle_Click" />
             </s:SettingRow>
         </StackPanel>
@@ -281,7 +281,7 @@
         <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
         <Border Style="{StaticResource CardBox}">
         <StackPanel>
-            <s:SettingRow Title="Start with Windows" Hint="Open TaskBarOne when you sign in">
+            <s:SettingRow x:Name="StartRow" Title="Start with Windows" Hint="Open TaskBarOne when you sign in">
                 <CheckBox x:Name="StartWithWindows" Style="{StaticResource Toggle}" Click="Toggle_Click" />
             </s:SettingRow>
         </StackPanel>

@@ -34,8 +34,8 @@ public partial class SettingsWindow
             BackupRow.Hint = "That file isn't a TaskBarOne backup";
             return;
         }
-        var answer = MessageBox.Show(this, "This replaces your settings and pinned apps with the ones in the backup. The taskbar goes away for a moment while it restarts.",
-            "Restore this backup?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
-        if (answer == MessageBoxResult.OK) ((App)Application.Current).RestartWith(() => Backup.Restore(backup, Log.Folder));
+        bool sure = ConfirmWindow.Ask(this, "Restore this backup?",
+            "It replaces your settings and pinned apps. The taskbar goes away for a moment while it restarts.", "Restore");
+        if (sure) ((App)Application.Current).RestartWith(() => Backup.Restore(backup, Log.Folder));
     }
 }

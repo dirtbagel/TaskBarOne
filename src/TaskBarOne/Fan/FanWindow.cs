@@ -190,7 +190,7 @@ internal sealed class FanWindow : Window
     private void Fill(Blade blade, bool namesLeft)
     {
         var entry = blade.Entry;
-        var name = new TextBlock { Text = entry.Label, FontSize = 12.5, MaxWidth = LabelWidth - 24, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = entry.Label, FontSize = 13, MaxWidth = LabelWidth - 24, TextTrimming = TextTrimming.CharacterEllipsis };
         name.SetResourceReference(TextBlock.ForegroundProperty, "BarText");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { name } };
         if (entry.Marker is { } marker)

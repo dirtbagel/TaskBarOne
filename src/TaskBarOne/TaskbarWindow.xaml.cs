@@ -63,6 +63,7 @@ public partial class TaskbarWindow : AppBarWindow
         InitMagnify();
         InitWidgets();
         InitUpdateButton();
+        InitPopups();
         InitOverflow();
         InitHoldOver();
         InitDrag();
@@ -183,8 +184,6 @@ public partial class TaskbarWindow : AppBarWindow
             TopEdge.VerticalAlignment = VerticalAlignment.Bottom;
             HotEdge.VerticalAlignment = VerticalAlignment.Top;
             ClockPill.VerticalAlignment = VerticalAlignment.Top;
-            TrayFlyout.Placement = PlacementMode.Bottom;
-            TrayFlyout.VerticalOffset = 4;
             ChevronRotation.Angle = 180;
         }
 

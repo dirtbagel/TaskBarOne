@@ -17,16 +17,48 @@
         <CornerRadius x:Key="TileRadius">8</CornerRadius>
         <CornerRadius x:Key="FlyoutRadius">12</CornerRadius>
 
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- Whatever can't be used now fades to this. -->
+        <sys:Double x:Key="OffOpacity">0.45</sys:Double>
+
         <!-- One timing for everything that answers the cursor: quick to light up, slower to let go. -->
         <Storyboard x:Key="FadeIn"><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.09" /></Storyboard>
         <Storyboard x:Key="FadeOut"><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.22" /></Storyboard>
 
-        <!-- Keyboard focus: a ring just outside whatever has it. -->
+        <!-- Keyboard focus: a ring 3 outside whatever has it, so its rounding is 3 more than that thing's own. -->
         <Style x:Key="FocusRing">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="-3" BorderThickness="2" CornerRadius="9" BorderBrush="{DynamicResource Accent}" />
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="11" BorderBrush="{DynamicResource Accent}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SmallFocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="8" BorderBrush="{DynamicResource Accent}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SwitchFocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="13" BorderBrush="{DynamicResource Accent}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RoundFocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="17" BorderBrush="{DynamicResource Accent}" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -97,17 +129,57 @@
             </Setter>
         </Style>
 
-        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-
-        <!-- Hover-only rounded fill for small non-button targets (tray icons, show-desktop). -->
-        <Style x:Key="HoverTile" TargetType="Border">
-            <Setter Property="Background" Value="Transparent" />
+        <!-- The same for small targets that aren't buttons (tray icons, previews, show-desktop). -->
+        <Style x:Key="HoverTile" TargetType="theme:HoverTile">
             <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource HoverFill}" />
-                </Trigger>
-            </Style.Triggers>
+        </Style>
+
+        <!-- The scroll bar lies over the edge of what it scrolls, so nothing shifts sideways when it's needed. -->
+        <Style TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid Background="{TemplateBinding Background}">
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Cursor="Arrow"
+                                       Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Symbols from the icon font. Plain grey edges: at this size the coloured ones meant for letters show as green and pink. -->
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- The cross in the corner of a preview or a notification. -->
+        <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Width="24" Height="24" Background="Transparent">
+                            <Border x:Name="Hover" Background="{DynamicResource HoverFill}" CornerRadius="{StaticResource SmallRadius}" Opacity="0" />
+                            <TextBlock Text="&#xE8BB;" Style="{StaticResource Glyph}" FontSize="10" HorizontalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}" /></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}" /></Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressFill}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- ===== Dark menus and tooltips (implicit, so every menu and tooltip in the app matches the bar) ===== -->
@@ -117,14 +189,14 @@
             <Setter Property="Foreground" Value="{DynamicResource BarText}" />
             <Setter Property="FontSize" Value="13" />
             <!-- The room for the shadow shouldn't push the menu away from the cursor. -->
-            <Setter Property="HorizontalOffset" Value="-10" />
+            <Setter Property="HorizontalOffset" Value="-12" />
             <Setter Property="HasDropShadow" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
                         <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
                                        BorderThickness="1" CornerRadius="{StaticResource FlyoutRadius}" Padding="5" MinWidth="220"
-                                       Margin="10" ShadowReach="10" theme:Motion.Rises="True">
+                                       Margin="12" ShadowReach="12" theme:Motion.Rises="True">
                             <ItemsPresenter />
                         </theme:Surface>
                     </ControlTemplate>
@@ -144,23 +216,23 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16"
+                                <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16" Margin="0,1,0,0"
                                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12"
-                                           VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource Accent}" />
+                                <TextBlock x:Name="Check" Text="&#xE73E;" Style="{StaticResource Glyph}" FontSize="12" Margin="2,1,0,0"
+                                           Visibility="Collapsed" Foreground="{DynamicResource Accent}" />
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"
                                                   RecognizesAccessKey="True" />
                                 <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
                                            Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" />
                                 <!-- A menu of its own opens beside it. -->
-                                <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="24,0,0,0"
-                                           Foreground="{DynamicResource BarTextDim}" VerticalAlignment="Center" Visibility="Collapsed" />
-                                <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="2" VerticalOffset="-16" AllowsTransparency="True" Focusable="False"
+                                <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="10" Margin="24,1,0,0"
+                                           Foreground="{DynamicResource BarTextDim}" Visibility="Collapsed" />
+                                <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="0" VerticalOffset="-18" AllowsTransparency="True" Focusable="False"
                                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
                                     <Grid>
                                         <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
                                                        BorderThickness="1" CornerRadius="{StaticResource FlyoutRadius}" Padding="5" MinWidth="200"
-                                                       Margin="10" ShadowReach="10" theme:Motion.Rises="True">
+                                                       Margin="12" ShadowReach="12" theme:Motion.Rises="True">
                                             <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
                                                 <ItemsPresenter />
                                             </ScrollViewer>
@@ -181,9 +253,23 @@
                                 <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
+                                <Setter Property="Opacity" Value="{StaticResource OffOpacity}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- What the lines under it are. -->
+        <Style x:Key="MenuHeading" TargetType="MenuItem">
+            <Setter Property="IsEnabled" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource BarTextDim}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <ContentPresenter ContentSource="Header" Margin="9,6,9,4" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -231,7 +317,16 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Width="14" Height="14" Fill="White" Stroke="#30000000" />
+                                            <Grid Width="14" Height="20" Background="Transparent">
+                                                <Ellipse Width="14" Height="14" Fill="White" Stroke="#30000000" />
+                                                <Ellipse x:Name="Dot" Width="6" Height="6" Fill="{DynamicResource Accent}" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Dot" Property="Width" Value="8" />
+                                                    <Setter TargetName="Dot" Property="Height" Value="8" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -263,7 +358,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ToolTip">
                         <theme:Surface Background="{DynamicResource FlyoutBackground}" BorderBrush="{DynamicResource FlyoutEdge}"
-                                       BorderThickness="1" CornerRadius="{StaticResource TileRadius}" Padding="10,6" Margin="6" ShadowReach="6">
+                                       BorderThickness="1" CornerRadius="{StaticResource TileRadius}" Padding="10,6" Margin="8" ShadowReach="6">
                             <ContentPresenter />
                         </theme:Surface>
                     </ControlTemplate>

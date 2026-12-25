@@ -44,7 +44,7 @@ internal sealed class SystemMonitorWidget : IWidget
         AddRow(grid, "Processor", _cpuDetail, _cpuHistory);
         AddRow(grid, "Graphics", _gpuDetail, _gpuHistory);
         AddRow(grid, "Ping", _pingDetail, null);
-        Details = new Border { Padding = new Thickness(6, 2, 6, 2), Child = grid };
+        Details = grid;
 
         _sampler.Tick += (_, _) => Sample();
         _pinger.Tick += (_, _) => _ = PingOnce();

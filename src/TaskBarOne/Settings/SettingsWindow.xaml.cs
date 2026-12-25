@@ -96,10 +96,12 @@ public partial class SettingsWindow : Window
         ShowSeconds.IsChecked = _settings.ShowSeconds;
         ShowDate.IsChecked = _settings.ShowDate;
         StartWithWindows.IsChecked = _settings.StartWithWindows;
-        StartWithWindows.IsEnabled = !Edition.IsTest;
+        StartRow.IsEnabled = !Edition.IsTest;
         ShowOnAllDisplays.IsChecked = _settings.ShowOnAllDisplays;
         MatchPhysicalSize.IsChecked = _settings.MatchPhysicalSize;
         (_settings.AppsOnTaskbars == AppsOnTaskbarsOption.WhereOpen ? AppsWhereOpen : AppsAll).IsChecked = true;
+
+        ShowWhatApplies();
 
         PingHost.Text = _settings.PingHost;
         BuildWidgetList();
@@ -150,6 +152,14 @@ public partial class SettingsWindow : Window
     {
         DockCard.IsEnabled = _settings.Layout == LayoutOption.Dock;
         OverWindowsCard.IsEnabled = DockCard.IsEnabled;
+    }
+
+    // The same goes for whatever hangs on a switch: it fades while that's off.
+    private void ShowWhatApplies()
+    {
+        MagnifyRow.IsEnabled = _settings.Magnify;
+        AppsRow.IsEnabled = PhysicalSizeRow.IsEnabled = _settings.ShowOnAllDisplays;
+        AutoHideCard.IsEnabled = AutoHideMonitors.Children.OfType<SettingRow>().Any(r => r.Content is CheckBox { IsChecked: true });
     }
 
     private void BarStyle_Checked(object sender, RoutedEventArgs e)
@@ -280,6 +290,7 @@ public partial class SettingsWindow : Window
         else if (sender == KeepClockVisible) _settings.KeepClockVisible = KeepClockVisible.IsChecked == true;
         else if (sender == Magnify) _settings.Magnify = Magnify.IsChecked == true;
         else if (sender == MatchPhysicalSize) _settings.MatchPhysicalSize = MatchPhysicalSize.IsChecked == true;
+        ShowWhatApplies();
     }
 
     private void Apps_Checked(object sender, RoutedEventArgs e)
