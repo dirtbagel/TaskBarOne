@@ -154,6 +154,15 @@ public partial class App : Application
             probe.Start();
         }
 
+        // What starting up left behind goes while nothing moves yet; see Frames.Tidy.
+        var tidy = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(5) };
+        tidy.Tick += (_, _) =>
+        {
+            tidy.Stop();
+            GC.Collect();
+        };
+        tidy.Start();
+
         ListenForKeys();
 
         // The highlight can follow the Windows accent colour, which can change while we run.
