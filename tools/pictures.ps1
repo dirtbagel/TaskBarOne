@@ -31,6 +31,14 @@ public static class Native {
         if (diff > 0) { if (began < 0) began = at; firsts++; seen.Add((int)(at - began) + ":" + diff / (w * h / 100 + 1)); end = at; } }
       last = (byte[])now.Clone(); }
     return "looks " + looks + " in " + ms + " ms, new pictures " + firsts + " over " + (int)(end - began) + " ms; when:how much " + string.Join(" ", seen); }, System.Threading.Tasks.TaskCreationOptions.LongRunning); }
+  delegate bool EnumProc(IntPtr h, IntPtr p); [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p); [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int f, int t, out IntPtr r);
+  // Tells one program's windows that the PC is going to sleep or has woken up, as Windows does.
+  public static int Power(int pid, int what) { int n = 0; EnumWindows((h, p) => { int o; GetWindowThreadProcessId(h, out o); if (o == pid) { IntPtr r; SendMessageTimeout(h, 0x218, (IntPtr)what, IntPtr.Zero, 2, 2000, out r); n++; } return true; }, IntPtr.Zero); return n; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DM { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public short Spec, Drv, Size, Extra; public int Fields, X, Y, Orient, Fixed; public short Color, Duplex, YRes, TT, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Log; public int Bits, W, H, Flags, Hz; public int a, b, c, d, e, f, g, i; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsEx(string n, int m, ref DM d, int f); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string n, ref DM d, IntPtr h, int f, IntPtr l);
+  public static string Mode(string n) { var d = new DM(); d.Size = (short)Marshal.SizeOf(typeof(DM)); EnumDisplaySettingsEx(n, -1, ref d, 0); return n + " " + d.W + "x" + d.H + " at " + d.X + "," + d.Y + " " + d.Hz + " Hz"; }
+  public static int SetMode(string n, int w, int h, int hz, int x) { var d = new DM(); d.Size = (short)Marshal.SizeOf(typeof(DM)); d.W = w; d.H = h; d.Hz = hz; d.X = x; d.Fields = 0x20 | 0x80000 | 0x100000 | 0x400000; return ChangeDisplaySettingsEx(n, ref d, IntPtr.Zero, 1, IntPtr.Zero); }
   public static int Notify() { int s; SHQueryUserNotificationState(out s); return s; }
 }
 '@
@@ -141,16 +149,126 @@ $tall = $screen.Height
 
 function Watch($name, $x, $y, $w, $h, $ms, [scriptblock]$start) { $t = [Native]::Watch($x, $y, $w, $h, $ms); Start-Sleep -Milliseconds 120; & $start; "TRACK $name $($t.Result)" | Out-Host }
 
-foreach ($layout in 'Dock', 'Bar') {
-Start-Bar @{ Layout = $layout; Magnify = $true; MagnifyAmount = 1.6; IconSize = 'Large' }
-$a = Find 'Firefox'; $my = [int]($a.Y + $a.Height / 2); $mx = [int]($a.X + $a.Width * 0.75)
-function At($px) { [Native]::SetCursorPos($px, $my) | Out-Null; [Native]::mouse_event(1, 0, 0, 0, [IntPtr]::Zero) }
-Point $mx $my; Start-Sleep 2; Shot "$part-$layout" 160
-Watch "$part $layout still" 200 ($tall - 125) 500 120 1500 { }
-Watch "$part $layout trembling" 200 ($tall - 125) 500 120 2200 { foreach ($k in 1..60) { At ($mx + @(0, 1, 2, 1, 0, -1, -2, -1)[$k % 8]); Start-Sleep -Milliseconds 25 } }
-Watch "$part $layout moving" 200 ($tall - 125) 500 120 1500 { foreach ($k in 0..40) { At ($mx + 3 * $k); Start-Sleep -Milliseconds 15 } }
-Away; Shot "$part-$layout-after" 160
-Stop-Bar "$part $layout"
+function To($x, $y) { [Native]::SetCursorPos($x, $y) | Out-Null; [Native]::mouse_event(1, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15 }
+function Trust($folder) { Get-ChildItem $folder -Recurse -Include *.cat, *.sys | ForEach-Object { $c = (Get-AuthenticodeSignature $_.FullName).SignerCertificate; if ($c) { foreach ($where in 'TrustedPublisher', 'Root') { $s = [Security.Cryptography.X509Certificates.X509Store]::new($where, 'LocalMachine'); $s.Open('ReadWrite'); $s.Add($c); $s.Close() } } } }
+
+if ($part -eq 'screens') {
+# A second, pretend monitor, faster than the first.
+$t = New-Item C:\vdd -ItemType Directory -Force
+Invoke-WebRequest https://github.com/nefarius/nefcon/releases/download/v1.14.0/nefcon_v1.14.0.zip -OutFile C:\vdd\n.zip; Expand-Archive C:\vdd\n.zip C:\vdd\n -Force
+Invoke-WebRequest https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip -OutFile C:\vdd\d.zip; Expand-Archive C:\vdd\d.zip C:\vdd\d -Force
+$inf = Get-ChildItem C:\vdd\d -Recurse -Filter *.inf | Select-Object -First 1; "note: driver $inf"
+Trust $inf.DirectoryName
+New-Item C:\VirtualDisplayDriver -ItemType Directory -Force | Out-Null
+'<?xml version="1.0" encoding="utf-8"?><vdd_settings><monitors><count>1</count></monitors><gpu><friendlyname>default</friendlyname></gpu><global><g_refresh_rate>60</g_refresh_rate><g_refresh_rate>165</g_refresh_rate></global><resolutions><resolution><width>1920</width><height>1080</height><refresh_rate>165</refresh_rate></resolution></resolutions><options><CustomEdid>false</CustomEdid><HardwareCursor>true</HardwareCursor></options></vdd_settings>' | Set-Content C:\VirtualDisplayDriver\vdd_settings.xml
+$nef = Get-ChildItem C:\vdd\n -Recurse -Filter nefconc.exe | Where-Object FullName -match 'x64' | Select-Object -First 1 -ExpandProperty FullName
+& $nef install $inf.FullName 'Root\MttVDD' 2>&1 | Out-Host
+Start-Sleep 8
+DisplaySwitch.exe /extend; Start-Sleep 4
+function Screens { Add-Type -AssemblyName System.Windows.Forms; Get-CimInstance Win32_VideoController | ForEach-Object { "note: adapter $($_.Name) $($_.Status) $($_.CurrentRefreshRate)" }; [Windows.Forms.Screen]::AllScreens | ForEach-Object { "note: screen " + [Native]::Mode($_.DeviceName) } }
+Screens
+$two = [Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1
+if ($two) {
+    "note: set mode $([Native]::SetMode($two.DeviceName, 1920, 1080, 165, $screen.Width))"; Start-Sleep 3; Screens
+    $two = [Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1; $b2 = $two.Bounds
+    function Shot2($name) { $b = [Drawing.Bitmap]::new($b2.Width, 300); [Drawing.Graphics]::FromImage($b).CopyFromScreen($b2.X, $b2.Bottom - 300, 0, 0, $b.Size); $b.Save((Join-Path $out.FullName "$name.png")) }
+    Start-Bar @{ Layout = 'Dock'; Magnify = $true }; Start-Process notepad; Start-Sleep 3
+    Shot 'one'; Shot2 'two'
+    $h = [Native]::FindWindow('Notepad', [NullString]::Value); "note: notepad starts at $([Native]::Rect($h))"
+    # Its preview, pulled over to the other screen.
+    On 'Notepad'; Start-Sleep 1; $r = Find 'Notepad'; $x = [int]($r.X + $r.Width / 2); $y = $tall - 150
+    Point $x $y; [Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    foreach ($k in 1..40) { To ([int]($x + ($b2.X + 900 - $x) * $k / 40)) ([int]($y - 5 * $k)) }
+    Start-Sleep -Milliseconds 400; [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 2
+    "note: notepad dropped on the second screen, now $([Native]::Rect($h))"; Shot2 'moved'
+    # The dock there: magnify and a jump, at that screen's rate.
+    foreach ($k in 0..80) { To ($b2.X + 750 + 5 * $k) ($b2.Bottom - 34) }; Shot2 'two-magnified'; Away
+    # A full-screen program on the second screen: that bar steps behind, this one stays.
+    $game = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = [Windows.Forms.Form]::new(); `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = '$($b2.X),0,$($b2.Width),$($b2.Height)'; `$f.BackColor = 'DarkGreen'; `$f.Text = 'Game'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)"
+    Start-Sleep 5; "note: game on second screen: under its bar $([Native]::Under($b2.X + 960, $b2.Bottom - 34)), under the first bar $([Native]::Under(500, $tall - 34))"; Shot2 'two-game'; Shot 'one-game' 160
+    $game | Stop-Process -Force; Start-Sleep 3; "note: game gone: second $([Native]::Under($b2.X + 960, $b2.Bottom - 34))"
+    # Unplugged and plugged in again.
+    Disable-PnpDevice -InstanceId (Get-PnpDevice -FriendlyName '*Virtual Display*' | Select-Object -First 1).InstanceId -Confirm:$false; Start-Sleep 8; Screens; "note: unplugged, notepad at $([Native]::Rect($h))"; Shot 'unplugged'
+    Enable-PnpDevice -InstanceId (Get-PnpDevice -FriendlyName '*Virtual Display*' | Select-Object -First 1).InstanceId -Confirm:$false; Start-Sleep 10; Screens
+    $n = @([Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id)) | ForEach-Object { "$($_.Current.Name) $($_.Current.BoundingRectangle)" }); "note: plugged in again, bars: $($n -join ' | ')"
+    Stop-Bar 'screens'
+}
+}
+
+if ($part -eq 'sound') {
+choco install vb-cable --no-progress -y 2>&1 | Select-Object -Last 6 | Out-Host
+$dir = Get-ChildItem "$env:ProgramData\chocolatey\lib\vb-cable" -Recurse -Filter *.inf -ErrorAction SilentlyContinue | Select-Object -First 1
+"note: package $($dir.FullName)"
+if (-not (Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue)) {
+    Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip -OutFile C:\vb.zip; Expand-Archive C:\vb.zip C:\vb -Force; Trust C:\vb
+    $p = Start-Process C:\vb\VBCABLE_Setup_x64.exe '-i', '-h' -PassThru; $p.WaitForExit(60000) | Out-Null }
+Start-Service audiosrv; Start-Sleep 5
+Get-PnpDevice -Class MEDIA, AudioEndpoint -ErrorAction SilentlyContinue | ForEach-Object { "note: sound $($_.FriendlyName) $($_.Status)" }
+# A minute of tone in a page, which Edge plays from a process of its own.
+$n = 8000 * 60; $m = [IO.MemoryStream]::new(); $w = [IO.BinaryWriter]::new($m)
+$w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + $n)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $w.Write(16); $w.Write([int16]1); $w.Write([int16]1); $w.Write(8000); $w.Write(8000); $w.Write([int16]1); $w.Write([int16]8); $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]$n)
+$b = [byte[]]::new($n); for ($k = 0; $k -lt $n; $k++) { $b[$k] = if ($k % 20 -lt 10) { 100 } else { 156 } }; $w.Write($b)
+[IO.File]::WriteAllBytes("$env:TEMP\tone.wav", $m.ToArray()); "<title>Tone</title><audio src='tone.wav' autoplay loop></audio>" | Set-Content "$env:TEMP\tone.html"
+Start-Bar @{ Layout = 'Dock' }
+Start-Process $apps['Edge'] "--no-first-run --autoplay-policy=no-user-gesture-required --window-size=700,420 file:///$($env:TEMP -replace '\\','/')/tone.html"; Start-Sleep 12
+function Slider { foreach ($e in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id))) { $s = $e.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Slider)); if ($s) { return $s } } }
+On 'Edge'; Click right; Start-Sleep 2; Shot 'volume-menu'
+$s = Slider; if ($s) { $v = $s.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern); "note: volume in the menu $($v.Current.Value)"
+    $r = $s.Current.BoundingRectangle; Point ([int]($r.X + $r.Width * 0.3)) ([int]($r.Y + $r.Height / 2)); Click; Start-Sleep 1; "note: after a click at 30 percent $((Slider).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value)"; Shot 'volume-lower'
+    [Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}'); Away; On 'Edge'; Click right; Start-Sleep 2; $s = Slider; if ($s) { "note: read from Windows again $($s.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value)" }; [Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}') } else { 'note: no volume in the menu' }
+Away; $r = Find 'Quick settings'; Shot 'sound-bar' 160
+Stop-Bar 'sound'
+}
+
+if ($part -eq 'tray') {
+@"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+`$log = '$env:TEMP\tray.txt'; `$i = [Windows.Forms.NotifyIcon]::new(); `$i.Icon = [Drawing.SystemIcons]::Shield; `$i.Text = 'Tray test'; `$i.Visible = `$true
+`$m = [Windows.Forms.ContextMenuStrip]::new(); `$m.Items.Add('Hello') | Out-Null; `$m.Add_Opened({ Add-Content `$log 'menu' }); `$m.Items[0].Add_Click({ Add-Content `$log 'hello' }); `$i.ContextMenuStrip = `$m
+`$i.Add_MouseClick({ Add-Content `$log "click `$(`$_.Button)" }); `$i.Add_MouseDoubleClick({ Add-Content `$log "double `$(`$_.Button)" })
+[Windows.Forms.Application]::Run()
+"@ | Set-Content "$env:TEMP\tray.ps1"
+Start-Bar @{ Layout = 'Dock' }
+$tray = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-STA', '-File', "$env:TEMP\tray.ps1"; Start-Sleep 8
+$byApp = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id)
+$names = foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $byApp)) { foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name) { "$($e.Current.Name)" } } }
+"note: names on the bar: $(($names | Select-Object -Unique) -join ' | ')"
+function Read-Tray($what) { Start-Sleep 1; "note: $what -> $((Get-Content "$env:TEMP\tray.txt" -ErrorAction SilentlyContinue) -join ', ')"; Remove-Item "$env:TEMP\tray.txt" -ErrorAction SilentlyContinue }
+if (-not (Find 'Tray test')) { foreach ($name in 'Hidden icons', 'Show hidden icons', 'More tray icons', 'Tray') { if (Find $name) { On $name; Click; Start-Sleep 1; break } } }
+Shot 'tray'
+On 'Tray test'; Click; Read-Tray 'left click'
+if (-not (Find 'Tray test')) { On $name; Click; Start-Sleep 1 }
+On 'Tray test'; foreach ($k in 1..2) { foreach ($f in 2, 4) { [Native]::mouse_event($f, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 30 } }; Read-Tray 'double click'
+if (-not (Find 'Tray test')) { On $name; Click; Start-Sleep 1 }
+On 'Tray test'; Click right; Start-Sleep 1; Shot 'tray-menu'; [Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}'); Read-Tray 'right click, then Hello'
+Away
+# Sleep and waking, as far as the bar can tell.
+$k = Get-Process -Id $app.Id; "note: told $([Native]::Power($app.Id, 4)) windows it goes to sleep"; Start-Sleep 2; [Native]::Power($app.Id, 0x12) | Out-Null; [Native]::Power($app.Id, 7) | Out-Null; Start-Sleep 6
+"note: after waking, running $(-not $app.HasExited), under the bar $([Native]::Under(500, $tall - 34))"; Start-Process notepad; Start-Sleep 3; On 'Notepad'; Click; Start-Sleep 1; Shot 'awake'
+$game = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = [Windows.Forms.Form]::new(); `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = '0,0,$($screen.Width),$tall'; `$f.BackColor = 'DarkGreen'; `$f.Text = 'Game'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)"
+Start-Sleep 5; "note: full-screen program: under the bar's place $([Native]::Under(500, $tall - 34)), Windows says $([Native]::Notify())"; Shot 'game'
+Point 500 ($tall - 34); Start-Sleep 1; "note: cursor there: $([Native]::Under(500, $tall - 34))"
+$game | Stop-Process -Force; Start-Sleep 3; "note: it closed: $([Native]::Under(500, $tall - 34))"
+Stop-Process -Name explorer -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }; "note: Explorer restarted: bar $([Native]::Under(500, $tall - 34)), stock taskbar shown $([Windows.Automation.AutomationElement]::FromHandle([Native]::FindWindow('Shell_TrayWnd', [NullString]::Value)).Current.IsOffscreen -eq $false)"; Shot 'explorer'
+Stop-Bar 'tray'; $tray | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+
+if ($part -like 'load*') {
+function Load($what, $seconds, [scriptblock]$do) { $p = Get-Process -Id $app.Id; $c = $p.TotalProcessorTime; $t = [Diagnostics.Stopwatch]::StartNew(); if ($do) { while ($t.Elapsed.TotalSeconds -lt $seconds) { & $do } } else { Start-Sleep $seconds }; $p.Refresh()
+    $private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($app.Id)").WorkingSetPrivate / 1MB
+    "note: LOAD $part $what`: {0:F2} % of one core, {1:F0} MB private, {2} threads, {3} handles" -f (($p.TotalProcessorTime - $c).TotalSeconds / $t.Elapsed.TotalSeconds * 100), $private, $p.Threads.Count, $p.HandleCount }
+Start-Bar @{ Layout = 'Dock'; Magnify = $true; Stacks = $stacks }; Start-Process notepad; Start-Sleep 25; Away
+Load 'idle' 30
+Load 'idle again' 30
+$r = Find 'Firefox'; $rx = [int]$r.X; $ry = [int]($r.Y + $r.Height / 2)
+Load 'cursor resting on an icon' 10 { To $rx $ry; Start-Sleep 1 }
+Load 'sweeping over the icons' 12 { foreach ($k in 0..30) { To ($rx - 100 + 10 * $k) $ry }; foreach ($k in 0..30) { To ($rx + 200 - 10 * $k) $ry } }
+[Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+Load 'dragging an icon back and forth' 12 { foreach ($k in 0..20) { To ($rx + 12 * $k) $ry }; foreach ($k in 0..20) { To ($rx + 240 - 12 * $k) $ry } }
+[Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Away; Start-Sleep 3
+Load 'fan opening and closing' 12 { On 'Downloads'; Click; Start-Sleep -Milliseconds 600; Point 60 300; Click; Start-Sleep -Milliseconds 500 }
+Away; Start-Sleep 10; Load 'idle at the end' 20
+Stop-Bar $part
 }
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window' }
 
