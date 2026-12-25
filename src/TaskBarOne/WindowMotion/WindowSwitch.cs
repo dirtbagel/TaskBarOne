@@ -58,8 +58,27 @@ internal sealed class WindowSwitch
             copy.Dispose(); // a picture of something else than what's on screen
             return null;
         }
+        // A window that's partly in view already would be seen twice, the copy moving over the real one: that one only fades in.
+        if (style != WindowFocus.Fade && InView(hwnd, frame) > 0.15) style = WindowFocus.Fade;
         var inset = copy.Size.Width >= rect.Right - rect.Left ? (frame.Left - rect.Left, frame.Top - rect.Top) : (0, 0);
         return new WindowSwitch(window, copy, frame, inset, GetWindow(TopOfApps(front), GW_HWNDPREV), style, GetDpiForWindow(hwnd) / 96.0);
+    }
+
+    /// <summary>How much of a window can be seen now, 0 to 1, going by a few dozen points across it.</summary>
+    private static double InView(IntPtr hwnd, RECT frame)
+    {
+        const int across = 8, down = 6;
+        int seen = 0;
+        for (int i = 0; i < across * down; i++)
+        {
+            var p = new POINT
+            {
+                X = frame.Left + (int)((i % across + 0.5) / across * (frame.Right - frame.Left)),
+                Y = frame.Top + (int)((i / across + 0.5) / down * (frame.Bottom - frame.Top)),
+            };
+            if (GetAncestor(WindowFromPoint(p), GA_ROOT) == hwnd) seen++;
+        }
+        return seen / (double)(across * down);
     }
 
     // Everything that stays on top (the bar above all) is above the first window that doesn't.
@@ -115,11 +134,15 @@ internal sealed class WindowSwitch
     }
 
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14, GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x8;
-    private const uint GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
+    private const uint GW_HWNDNEXT = 2, GW_HWNDPREV = 3, GA_ROOT = 2;
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
 
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint which);
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);

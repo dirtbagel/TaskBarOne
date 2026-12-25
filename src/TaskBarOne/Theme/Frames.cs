@@ -86,6 +86,7 @@ internal static class Frames
     private static void OnBeat()
     {
         Interlocked.Exchange(ref _onItsWay, 0);
+        if (!Wanted.IsSet) return; // one that was on its way when things came to rest
         long now = Volatile.Read(ref _beat), started = Stopwatch.GetTimestamp();
         // Measured from beat to beat rather than from when this got its turn, so a late turn doesn't make things stumble. After
         // a real hold-up they carry on from where they were instead of skipping ahead.

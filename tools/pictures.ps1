@@ -154,8 +154,8 @@ Start-Sleep 1; On 'Character Map'; $r = Find 'Character Map'
 Watch 'hop' ([int]$r.X) ($tall - 100) ([int]$r.Width) 90 3000 { Click }
 Stop-Bar 'fan'
 Start-Bar @{ Layout = 'Dock'; Magnify = $true; MagnifyAmount = 1.5; Stacks = $stacks }
-$a = Find 'Edge'; $y = [int]($a.Y + $a.Height / 2)
-Watch 'magnify' ([int]$a.X) ($tall - 100) 300 90 2500 { foreach ($k in 0..60) { [Native]::mouse_event(0x8001, [int](($a.X + 20 + 4 * $k) * 65535 / $screen.Width), [int]($y * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15 }; Shot 'magnified' 160; [Native]::SetCursorPos(400, 250) }
+$a = Find 'Edge'; $my = [int]($a.Y + $a.Height / 2)
+Watch 'magnify' ([int]$a.X) ($tall - 100) 300 90 2500 { foreach ($k in 0..60) { [Native]::mouse_event(0x8001, [int](($a.X + 20 + 4 * $k) * 65535 / $screen.Width), [int]($my * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15 }; Shot 'magnified' 160; Start-Sleep -Milliseconds 300; [Native]::SetCursorPos(400, 250) }
 Shot 'magnify-after' 160
 Stop-Bar 'magnify'
 }
@@ -178,9 +178,9 @@ Stop-Bar 'rise'
 }
 if ($part -eq 'open') {
 Start-Bar @{ Layout = 'Dock' }
-$a = Find 'Edge'; $b = Find 'Firefox'; $y = [int]($a.Y + $a.Height / 2); $to = [int]($b.X + $b.Width / 2 + 14); $from = [int]($a.X + $a.Width / 2)
+$a = Find 'Edge'; $b = Find 'Firefox'; $my = [int]($a.Y + $a.Height / 2); $to = [int]($b.X + $b.Width / 2 + 14); $from = [int]($a.X + $a.Width / 2)
 On 'Edge'; [Native]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
-Watch 'drag' ([int]$a.X) ($tall - 100) 260 90 1800 { foreach ($i in 1..40) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 40) * 65535 / $screen.Width), [int]($y * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15; if ($i -eq 26) { Shot 'drag' 120 } }; [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
+Watch 'drag' ([int]$a.X) ($tall - 100) 260 90 1800 { foreach ($i in 1..40) { [Native]::mouse_event(0x8001, [int](($from + ($to - $from) * $i / 40) * 65535 / $screen.Width), [int]($my * 65535 / $tall), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 15; if ($i -eq 26) { Shot 'drag' 120 } }; [Native]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
 Start-Sleep 1; Shot 'dragged' 120
 Watch 'icon arrives' 200 ($tall - 100) 600 90 3000 { Start-Process msinfo32 }; Start-Sleep 1
 Watch 'icon leaves' 200 ($tall - 100) 600 90 2000 { Get-Process msinfo32 | Stop-Process -Force }

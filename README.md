@@ -9,7 +9,7 @@ Built with C# / .NET 9 / WPF and [ManagedShell](https://github.com/cairoshell/Ma
 > [!NOTE]
 > I made TaskBarOne for myself, with my own setup and habits in mind. I'm sharing it in case it's useful to someone else, but long-term support is not guaranteed.
 >
-> - **It's being worked on again.** 1.0.0 was the redesign and 1.1.0 adds app groups, a real fan and more movement. What comes next depends on what turns up in daily use.
+> - **It's being worked on again.** 1.0.0 was the redesign and 1.1.0 added app groups and a real fan, and 1.1.1 makes everything move smoothly. What comes next depends on what turns up in daily use.
 > - **I decide what goes in.** You're welcome to open an issue, but it may stay open if it doesn't come up on my machines.
 >
 > You're welcome to fork it and change it however you like.
@@ -75,7 +75,7 @@ Errors are logged to `%LOCALAPPDATA%\TaskBarOne\error.log` (over 1 MB, it moves 
 
 Right-click an empty part of the bar → **TaskBarOne settings…**, or start TaskBarOne again while it's running. Changes apply immediately and are saved to `%LOCALAPPDATA%\TaskBarOne\settings.json`. If that file is ever damaged, only the unreadable values go back to their defaults, and the damaged file is kept beside it as `settings.damaged.json`. The same goes for `pins.json`.
 
-- **Look:** six ready-made looks, or your own: dark, light or the same as Windows; solid, glass or frosted; colour and opacity. Open apps light up in their icon's own colour, blue or the Windows accent. Windows can rise, drop, glide or spring into place as they open, and settle or pop as you switch to them.
+- **Look:** six ready-made looks, or your own: dark, light or the same as Windows; solid, glass or frosted; colour and opacity. Open apps light up in their icon's own colour, blue or the Windows accent. A window you pick on the bar can settle, rise or fade into view.
 - **Taskbar:** bar or floating dock, bottom or top, alignment, size (or drag the bar's inner edge), icon size, magnify on hover, the dock's roundness and distance from the edge, and the dock sitting over windows (per display).
 - **Auto-hide:** per display, with an optional clock that stays in the corner, the animation and its speed, and the hide delay.
 - **Widgets:** System monitor (RAM, CPU, GPU, ping) and Now playing, next to the apps or the tray. Now playing can ignore an app, such as a browser.
@@ -85,7 +85,7 @@ The first start opens a small window with the looks and the few other choices wo
 
 ### What the window animations can't do
 
-Windows doesn't let one app replace another's animations, so these play on top of Windows' own fade. Windows of programs running as administrator are out of reach and open as usual. So do splash screens, snapped windows and full-screen games.
+They play when you switch to a window from the bar or its previews. Opening, minimising and restoring keep Windows' own animations, and so does Alt+Tab. Windows doesn't let one app replace another's animations. Version 1.1.0 moved windows about as they opened, but that can only begin once a window is already on screen, which showed as a jolt.
 
 ## Multiple displays
 
@@ -115,7 +115,7 @@ The bar draws in software: its surfaces are tiny, and this keeps the graphics dr
 
 - `TASKBARONE_DEBUG_WINDOWS=1` logs each window's app ID, path, monitor and progress. This helps when a window doesn't join its pinned icon.
 - `TASKBARONE_DEBUG_FULLSCREEN=1` logs the bar stepping behind fullscreen apps and coming back. This helps when a game or video still shows the bar.
-- `TASKBARONE_DEBUG_MOTION=1` logs which windows are animated as they open or are switched to, and why others aren't.
+- `TASKBARONE_DEBUG_MOTION=1` logs how evenly the animations ran: the number of steps, the longest wait between two and the most work in one.
 - `TASKBARONE_DEBUG_UPDATE=1` takes this copy for an old one, so the latest published version is always offered. It installs for real, even if it is older.
 - `TASKBARONE_DEBUG_MEMORY=1` logs the managed heap size 10 seconds after start.
 
