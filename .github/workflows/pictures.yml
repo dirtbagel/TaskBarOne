@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [rest, memory, memory-2, memory-before, memory-before-2]
+        part: [memory-1, memory-2, memory-3, memory-4, memory-5, memory-6]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -21,12 +21,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
-      - if: contains(matrix.part, 'before')
-        run: git fetch --depth 1 origin main; Remove-Item src -Recurse; git checkout FETCH_HEAD -- src
       # No sound here: the volume pop-up is shown as if there were some.
       - shell: pwsh
         run: (Get-Content src/TaskBarOne/TaskbarWindow.Status.cs -Raw).Replace('if (!_status.Volume.HasDevice) return;', '') | Set-Content src/TaskBarOne/TaskbarWindow.Status.cs; (Get-Content src/TaskBarOne/Notices/TrayNotices.cs -Raw).Replace('state == QUNS_ACCEPTS_NOTIFICATIONS', 'state >= 0') | Set-Content src/TaskBarOne/Notices/TrayNotices.cs
       - run: dotnet build src/TaskBarOne -c Release --nologo -v quiet
+      - run: git fetch -q --depth 1 origin main; git worktree add -q ../old FETCH_HEAD; dotnet build ../old/src/TaskBarOne -c Release --nologo -v quiet -o before
       - shell: pwsh
         run: ./tools/pictures.ps1 ${{ matrix.part }}
       - if: always()

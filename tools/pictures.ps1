@@ -254,15 +254,16 @@ if ($part -eq 'top') {
     Stop-Bar 'top'
 }
 if ($part -like 'memory*') {
-    # A row of icons that nearly fits, at several sizes of the bar: memory has to stand still.
+    # A row of icons too long for the bar, with 1.1.1 and this version on the same machine: memory has to stand still.
     $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
     Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
-    $first = if ($part -like '*-2') { 1.0 } else { 0.9 }
-    foreach ($step in 0..19) { $size = [Math]::Round($first + $step * 0.005, 3)
-        Start-Bar @{ IconSize = 'Large'; BarSize = $size }
+    $new = $exe
+    foreach ($size in 0.9, 1) { foreach ($seconds in $false, $true) { foreach ($date in $true, $false) { foreach ($version in 'before', 'after') {
+        $exe = if ($version -eq 'before') { (Resolve-Path 'before/TaskBarOne.exe').Path } else { $new }
+        Start-Bar @{ IconSize = 'Large'; BarSize = $size; ShowSeconds = $seconds; ShowDate = $date }
         $q = Get-Process -Id $app.Id; $m = $q.PrivateMemorySize64; $c = $q.CPU; Start-Sleep 3; $q.Refresh()
-        "note: size $size private $([int]($m / 1MB)) then $([int]($q.PrivateMemorySize64 / 1MB)) MB, processor $([int](($q.CPU - $c) * 33))% of one core" | Out-Host
-        Stop-Process -Id $app.Id -Force; Start-Sleep 1 }
+        "note: $version size $size seconds $seconds date $date private $([int]($m / 1MB)) then $([int]($q.PrivateMemorySize64 / 1MB)) MB, processor $([int](($q.CPU - $c) * 33))% of one core" | Out-Host
+        Stop-Process -Id $app.Id -Force; Start-Sleep 1 } } } }
 }
 
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window|\[motion\]' }
