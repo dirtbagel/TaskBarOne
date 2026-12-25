@@ -9,7 +9,7 @@ Built with C# / .NET 9 / WPF and [ManagedShell](https://github.com/cairoshell/Ma
 > [!NOTE]
 > I made TaskBarOne for myself, with my own setup and habits in mind. I'm sharing it in case it's useful to someone else, but long-term support is not guaranteed.
 >
-> - **It's being worked on again.** 1.0.0 was the redesign and 1.1.0 added app groups and a real fan, and 1.1.1 makes everything move smoothly. What comes next depends on what turns up in daily use.
+> - **It's being worked on again.** 1.0.0 was the redesign and 1.1.0 added app groups and a real fan, 1.1.1 made everything move smoothly, and 1.1.2 keeps the icons steady under the cursor. What comes next depends on what turns up in daily use.
 > - **I decide what goes in.** You're welcome to open an issue, but it may stay open if it doesn't come up on my machines.
 >
 > You're welcome to fork it and change it however you like.
@@ -141,6 +141,7 @@ Worth reporting as an issue if you hit them:
 - **1.0: the redesign.** One material everywhere, light and dark looks, app colours, new settings, first-start window.
 - **1.1: movement.** App groups and folder stacks in a real fan, animated windows, better previews, volume per app, dividers, and picking everything up again after sleep.
 - **1.1.1: smoother movement.** Everything moves in step with the screen, and windows you switch to come into view without a jolt.
+- **1.1.2: steady hover.** Magnified icons no longer tremble along with your hand, moving takes less memory and processor time, and hidden tray icons can be double-clicked.
 
 ## License
 

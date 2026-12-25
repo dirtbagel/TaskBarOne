@@ -20,7 +20,7 @@
     <!-- Small heap, UI-thread app: the background GC thread isn't worth its reserved memory. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <Product>TaskBarOne</Product>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
   </PropertyGroup>
 
   <!-- Release builds carry no local paths: no PDB, and source paths mapped to /_/. -->

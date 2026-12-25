@@ -32,6 +32,11 @@
             </theme:HoverTile>
         </DataTemplate>
 
+        <!-- What a screen reader calls it. -->
+        <Style x:Key="TrayIconName" TargetType="ContentPresenter">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        </Style>
+
         <!-- The same, larger, for the hidden-icons flyout, which has room to spare. -->
         <DataTemplate x:Key="TrayFlyoutIconTemplate" DataType="{x:Type tray:NotifyIcon}">
             <theme:HoverTile Width="36" Height="36" Style="{StaticResource HoverTile}" ToolTip="{Binding Title}"
@@ -334,7 +339,7 @@
                     </TextBlock>
                 </Button>
 
-                <ItemsControl x:Name="TrayList" Focusable="False" ItemTemplate="{StaticResource TrayIconTemplate}">
+                <ItemsControl x:Name="TrayList" Focusable="False" ItemTemplate="{StaticResource TrayIconTemplate}" ItemContainerStyle="{StaticResource TrayIconName}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -475,7 +480,7 @@
            StaysOpen="False" AllowsTransparency="True" Opened="TrayFlyout_Opened" Closed="TrayFlyout_Closed">
         <Grid>
         <theme:Surface Style="{StaticResource Flyout}" Padding="6">
-            <ItemsControl x:Name="HiddenTrayList" Focusable="False" ItemTemplate="{StaticResource TrayFlyoutIconTemplate}">
+            <ItemsControl x:Name="HiddenTrayList" ItemContainerStyle="{StaticResource TrayIconName}" Focusable="False" ItemTemplate="{StaticResource TrayFlyoutIconTemplate}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel Orientation="Horizontal" MaxWidth="200" ItemHeight="38" ItemWidth="38" />

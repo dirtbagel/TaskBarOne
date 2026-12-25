@@ -17,6 +17,12 @@ public partial class TaskbarWindow
 
     private void InitStatusArea()
     {
+        _flyoutCloses.Tick += (_, _) =>
+        {
+            _flyoutCloses.Stop();
+            if (!_flyoutHeld) TrayFlyout.IsOpen = false;
+        };
+        Closed += (_, _) => _flyoutCloses.Stop();
         NetworkIcon.DataContext = _status.Network;
         VolumeIcon.DataContext = _status.Volume;
         BatteryIcon.DataContext = _status.Battery;
@@ -66,6 +72,7 @@ public partial class TaskbarWindow
 
     private void TrayFlyout_Closed(object? sender, EventArgs e)
     {
+        _flyoutCloses.Stop();
         RotateChevron(IsTop ? 180 : 0);
         RestartHideTimer();
     }
@@ -106,11 +113,22 @@ public partial class TaskbarWindow
         e.Handled = true; // keeps the bar's own menu from opening on right-click
         var icon = IconOf(sender);
         // Right-clicking an icon in the hidden-icons flyout opens that app's menu: the flyout stays open under it,
-        // as on Windows. A left click opens the app, and the flyout closes.
+        // as on Windows. A left click opens the app, and the flyout closes, once it can't become a double click any more:
+        // some apps only answer to that, and closing at once took the icon away from under the second click.
         if (TrayFlyout.IsOpen && e.ChangedButton == MouseButton.Right && icon is not null) HoldFlyoutForMenu(icon);
         icon?.IconMouseUp(e.ChangedButton, CursorParam, GetDoubleClickTime());
-        if (TrayFlyout.IsOpen && !_flyoutHeld) TrayFlyout.IsOpen = false;
+        if (!TrayFlyout.IsOpen || _flyoutHeld) return;
+        bool first = !_flyoutCloses.IsEnabled;
+        _flyoutCloses.Stop();
+        if (first && e.ChangedButton == MouseButton.Left)
+        {
+            _flyoutCloses.Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime());
+            _flyoutCloses.Start();
+        }
+        else TrayFlyout.IsOpen = false;
     }
+
+    private readonly DispatcherTimer _flyoutCloses = new();
 
     // ---- Hidden-icons flyout held open while an icon's menu is up ----
 

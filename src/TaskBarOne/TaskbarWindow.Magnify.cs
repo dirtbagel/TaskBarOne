@@ -16,6 +16,7 @@ namespace TaskBarOne;
 public partial class TaskbarWindow
 {
     private const double MagnifyHeadroom = 22; // design DIPs, enough for Large icons at 2×
+    private const double Tremor = 4;           // design DIPs the cursor can wander before the swell goes with it
     private const double MagnifySpread = 1.1;  // in tiles: how far the swell reaches either side
 
     private static bool Magnifies => AppSettings.Current.Magnify;
@@ -29,8 +30,10 @@ public partial class TaskbarWindow
     // The swell itself follows the cursor closely, and comes and goes as a whole: with each icon chasing a size of its own,
     // coming in over the middle of the row made all of them leap.
     private double? _magnifyX;                 // cursor x over the app icons, or null when away
-    private double _swellX;                    // where the swell is
+    private double _heldX;                     // the same without the tremor of the hand on the mouse
+    private Follower _swellX = new(quickness: 70); // where the swell is, a hair behind that
     private Follower _swell = new(quickness: 24); // how much of it there is, 0 to 1
+    private bool _swellRests;                  // it's fully there, and still
     private bool _magnifying;                  // some icon is grown, or about to be
 
     private void InitMagnify()
@@ -50,7 +53,10 @@ public partial class TaskbarWindow
     {
         _magnifyX = _resizing ? null : x;
         if (_magnifyX is null && !_magnifying) return;
-        if (!_magnifying) _swellX = _magnifyX ?? 0; // it rises where the cursor came in
+        // At rest, and only the hand trembled: there's nothing to work out again.
+        if (_swellRests && _magnifyX is double near && Curves.Towed(_heldX, near, Tremor) == _heldX) return;
+        _swellRests = false;
+        if (!_magnifying && _magnifyX is double entry) _swellX.Put(_heldX = entry); // it rises where the cursor came in
         _magnifying = true;
         Theme.Frames.Start(OnMagnifyFrame);
     }
@@ -63,6 +69,7 @@ public partial class TaskbarWindow
     private bool UsesOverflow => Magnifies && Headroom == 0;
 
     private MagnifyOverflow? _overflow;
+    private bool _overflowing;
 
     // The most an icon can grow: the space on its inner side (window plus any overflow strip), over its height.
     private double MaxMagnify
@@ -76,7 +83,7 @@ public partial class TaskbarWindow
     }
 
     /// <summary>Shows the overflow strip just beyond the bar's inner edge, over the app icons, while any is grown.</summary>
-    private void PlaceOverflow(bool on)
+    private void PlaceOverflow(bool on, double amount)
     {
         if (!on || Handle == IntPtr.Zero || TaskArea.ActualWidth == 0)
         {
@@ -85,7 +92,9 @@ public partial class TaskbarWindow
         }
 
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX, scale = _appliedScale;
-        double pad = 16 + _spread; // design DIPs either side, for the end icons, their glow and the spread
+        // Design DIPs either side, for the end icons, their glow and the most the row can spread. Not what it's spread now:
+        // the strip would be resized all the time, a step apart from the icons in it.
+        double pad = 16 + 2.2 * (amount - 1) * AppSettings.Current.IconMetrics.Icon;
         var origin = TaskArea.TransformToAncestor(this).Transform(new Point());
         int left = (int)Math.Floor((origin.X - pad * scale) * dpi);
         int width = (int)Math.Ceiling((TaskArea.ActualWidth + 2 * pad) * scale * dpi);
@@ -125,7 +134,9 @@ public partial class TaskbarWindow
             before += extra;
         }
 
-        if (Math.Abs(total - _spread) < 0.01) return;
+        // The pill's edges are on whole pixels, so less than half of one shows nothing but costs laying out and drawing all of
+        // it again, which is most of the work while the cursor goes along the row.
+        if (Math.Abs(total - _spread) < 0.5 && (total > 0 || _spread == 0)) return;
         _spread = total;
         if (IsDock) TaskPill.Padding = new Thickness(2 + anchor * total, 0, 2 + (1 - anchor) * total, 0);
     }
@@ -148,16 +159,17 @@ public partial class TaskbarWindow
         bool settled = _swell.Step(_magnifyX is null ? 0 : 1, ms);
         if (_magnifyX is double cursor)
         {
-            // Only a hair behind: enough to even out a mouse that reports in steps.
-            _swellX += (cursor - _swellX) * (1 - Math.Exp(-ms / 18));
-            if (Math.Abs(cursor - _swellX) < 0.05) _swellX = cursor;
-            else settled = false;
+            // Each pixel of the mouse changes the size and place of every icon near it. A hand is never quite still, and
+            // without this the whole row trembled along with it.
+            _heldX = Curves.Towed(_heldX, cursor, Tremor);
+            settled &= _swellX.Step(_heldX, ms);
         }
 
         double amount = Math.Clamp(AppSettings.Current.MagnifyAmount, 1, MaxMagnify);
         double room = RoomInWindow - 3; // a little early, for the glow around the icon
         bool overflows = false;
-        var tiles = new List<(TranslateTransform Shift, double Extra)>();
+        var tiles = _tiles;
+        tiles.Clear();
 
         foreach (var (icon, container) in MagnifiedIcons())
         {
@@ -171,8 +183,8 @@ public partial class TaskbarWindow
             if (container.ActualWidth > 0)
             {
                 // Measured where the tile sits in the layout, not where the spread has moved it, or it would chase the cursor.
-                double centre = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), TaskArea).X - shift.X;
-                double d = (_swellX - centre) / container.ActualWidth / MagnifySpread;
+                double centre = PlaceInRow(container) + container.ActualWidth / 2;
+                double d = (_swellX.Value - centre) / container.ActualWidth / MagnifySpread;
                 target = 1 + (amount - 1) * _swell.Value * Math.Exp(-d * d);
             }
 
@@ -188,17 +200,32 @@ public partial class TaskbarWindow
 
         Spread(tiles);
 
-        // The strip is a second window to repaint, and can trail the bar by a frame, so it shows only when needed.
-        if (UsesOverflow) PlaceOverflow(overflows);
+        // The strip is a second window to repaint, so it shows only when needed. Once it does, it stays until the swell is
+        // gone: an icon at the edge of needing it would make it come and go.
+        bool over = settled && _magnifyX is null;
+        _overflowing = !over && (_overflowing || overflows);
+        if (UsesOverflow) PlaceOverflow(_overflowing, amount);
 
         if (!settled) return;
         Theme.Frames.Stop(OnMagnifyFrame); // until the cursor moves again
+        _swellRests = _magnifyX is not null;
         if (_magnifyX is null)
         {
             _magnifying = false;
             // Back at rest: every icon at 1× and unshifted, so pixel-for-pixel drawing is crisp again.
             foreach (var (icon, _) in MagnifiedIcons()) SetIconScaling(icon, BitmapScalingMode.NearestNeighbor);
         }
+    }
+
+    private readonly List<(TranslateTransform Shift, double Extra)> _tiles = []; // kept, since it's filled on every frame
+
+    // Where the layout puts a tile, along the row. WPF's own way of asking makes several objects each time, and with every
+    // icon on every frame that soon has the memory tidied up in the middle of a movement.
+    private double PlaceInRow(Visual tile)
+    {
+        double x = 0;
+        for (var at = tile; at is not null && at != TaskArea; at = VisualTreeHelper.GetParent(at) as Visual) x += VisualTreeHelper.GetOffset(at).X;
+        return x;
     }
 
     private static void SetIconScaling(FrameworkElement icon, BitmapScalingMode mode)
