@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using TaskBarOne.Display;
 using TaskBarOne.Settings;
+using TaskBarOne.Theme;
 
 namespace TaskBarOne;
 
@@ -16,7 +17,6 @@ public partial class TaskbarWindow
 {
     private const double MagnifyHeadroom = 22; // design DIPs, enough for Large icons at 2×
     private const double MagnifySpread = 1.1;  // in tiles: how far the swell reaches either side
-    private const double MagnifyEaseMs = 45;   // time constant: icons cover ~63% of the way to their target in this time
 
     private static bool Magnifies => AppSettings.Current.Magnify;
 
@@ -26,8 +26,12 @@ public partial class TaskbarWindow
     // Room above the dock for magnified icons, only where the window doesn't reserve space (it would reserve that too).
     private static double HeadroomFor(bool coversWindows) => IsDock && Magnifies && coversWindows ? MagnifyHeadroom : 0;
 
-    private double? _magnifyX; // cursor x over the app icons, or null when away
-    private bool _magnifying;
+    // The swell itself follows the cursor closely, and comes and goes as a whole: with each icon chasing a size of its own,
+    // coming in over the middle of the row made all of them leap.
+    private double? _magnifyX;                 // cursor x over the app icons, or null when away
+    private double _swellX;                    // where the swell is
+    private Follower _swell = new(quickness: 24); // how much of it there is, 0 to 1
+    private bool _magnifying;                  // some icon is grown, or about to be
 
     private void InitMagnify()
     {
@@ -36,7 +40,7 @@ public partial class TaskbarWindow
         TaskPill.MouseLeave += (_, _) => SetMagnifyTarget(null);
         Closed += (_, _) =>
         {
-            if (_magnifying) CompositionTarget.Rendering -= OnMagnifyFrame;
+            Theme.Frames.Stop(OnMagnifyFrame);
             _magnifying = false;
             _overflow?.Close();
         };
@@ -45,13 +49,11 @@ public partial class TaskbarWindow
     private void SetMagnifyTarget(double? x)
     {
         _magnifyX = _resizing ? null : x;
-        if (_magnifying) return;
+        if (_magnifyX is null && !_magnifying) return;
+        if (!_magnifying) _swellX = _magnifyX ?? 0; // it rises where the cursor came in
         _magnifying = true;
-        _lastMagnifyFrame = null;
-        CompositionTarget.Rendering += OnMagnifyFrame;
+        Theme.Frames.Start(OnMagnifyFrame);
     }
-
-    private TimeSpan? _lastMagnifyFrame;
 
     // Room above an icon inside the window, in design DIPs. Only growth past it needs the overflow strip.
     private double RoomInWindow =>
@@ -141,18 +143,20 @@ public partial class TaskbarWindow
         foreach (var stack in StackIcons()) yield return stack;
     }
 
-    private void OnMagnifyFrame(object? sender, EventArgs e)
+    private void OnMagnifyFrame(double ms)
     {
-        // Eased by elapsed time, not per frame, so a slow frame doesn't make the icons jump or lag.
-        var now = ((RenderingEventArgs)e).RenderingTime;
-        if (_lastMagnifyFrame == now) return; // Rendering can fire more than once per frame
-        double ms = _lastMagnifyFrame is { } last ? Math.Min((now - last).TotalMilliseconds, 50) : 16;
-        _lastMagnifyFrame = now;
-        double ease = 1 - Math.Exp(-ms / MagnifyEaseMs);
+        bool settled = _swell.Step(_magnifyX is null ? 0 : 1, ms);
+        if (_magnifyX is double cursor)
+        {
+            // Only a hair behind: enough to even out a mouse that reports in steps.
+            _swellX += (cursor - _swellX) * (1 - Math.Exp(-ms / 18));
+            if (Math.Abs(cursor - _swellX) < 0.05) _swellX = cursor;
+            else settled = false;
+        }
 
         double amount = Math.Clamp(AppSettings.Current.MagnifyAmount, 1, MaxMagnify);
         double room = RoomInWindow - 3; // a little early, for the glow around the icon
-        bool settled = true, overflows = false;
+        bool overflows = false;
         var tiles = new List<(TranslateTransform Shift, double Extra)>();
 
         foreach (var (icon, container) in MagnifiedIcons())
@@ -163,26 +167,23 @@ public partial class TaskbarWindow
             if (container.RenderTransform is not TranslateTransform shift || shift.IsFrozen)
                 container.RenderTransform = shift = new TranslateTransform();
 
-            double target = 1;
-            if (_magnifyX is double x && container.ActualWidth > 0)
+            double target = 1; // of its own size
+            if (container.ActualWidth > 0)
             {
                 // Measured where the tile sits in the layout, not where the spread has moved it, or it would chase the cursor.
                 double centre = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), TaskArea).X - shift.X;
-                double d = (x - centre) / container.ActualWidth / MagnifySpread;
-                target = 1 + (amount - 1) * Math.Exp(-d * d);
+                double d = (_swellX - centre) / container.ActualWidth / MagnifySpread;
+                target = 1 + (amount - 1) * _swell.Value * Math.Exp(-d * d);
             }
 
-            double next = scale.ScaleX + (target - scale.ScaleX) * ease;
-            if (Math.Abs(target - next) < 0.003) next = target;
-            else settled = false;
-            if (next != scale.ScaleX) scale.ScaleX = scale.ScaleY = next;
+            if (target != scale.ScaleX) scale.ScaleX = scale.ScaleY = target;
 
             // Icons draw pixel for pixel at rest (nearest-neighbour keeps them crisp). While magnifying they're grown or
             // slid by fractions of a pixel, which nearest-neighbour turns into whole-pixel jumps (a shake), so every
             // icon draws smoothly until the whole row has settled.
             SetIconScaling(icon, BitmapScalingMode.HighQuality);
-            overflows |= (next - 1) * icon.ActualHeight > room;
-            tiles.Add((shift, (next - 1) * icon.ActualWidth));
+            overflows |= (target - 1) * icon.ActualHeight > room;
+            tiles.Add((shift, (target - 1) * icon.ActualWidth));
         }
 
         Spread(tiles);
@@ -190,10 +191,11 @@ public partial class TaskbarWindow
         // The strip is a second window to repaint, and can trail the bar by a frame, so it shows only when needed.
         if (UsesOverflow) PlaceOverflow(overflows);
 
-        if (settled && _magnifyX is null)
+        if (!settled) return;
+        Theme.Frames.Stop(OnMagnifyFrame); // until the cursor moves again
+        if (_magnifyX is null)
         {
             _magnifying = false;
-            CompositionTarget.Rendering -= OnMagnifyFrame;
             // Back at rest: every icon at 1× and unshifted, so pixel-for-pixel drawing is crisp again.
             foreach (var (icon, _) in MagnifiedIcons()) SetIconScaling(icon, BitmapScalingMode.NearestNeighbor);
         }

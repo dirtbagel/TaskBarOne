@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using TaskBarOne.Tasks;
 
@@ -25,6 +24,7 @@ public partial class TaskbarWindow
         public readonly double Grip = grip; // where on the icon it was taken hold of
         public BarItem? Over;               // the icon under the cursor's middle, about to make a group
         public double X;                    // the cursor, along the row
+        public double Drawn;                // where the icon is, a hair behind the cursor
     }
 
     // Still a click until it moves a little.
@@ -40,7 +40,8 @@ public partial class TaskbarWindow
             return;
 
         _dragStart = null;
-        _drag = new Drag(item, e.GetPosition(TaskList).X - delta.X / _appliedScale - PlaceOf(container));
+        double drawn = PlaceOf(container) + SlideNow(container);
+        _drag = new Drag(item, e.GetPosition(TaskList).X - delta.X / _appliedScale - drawn) { Drawn = drawn, X = e.GetPosition(TaskList).X };
         _dragging = true;
         // The row takes the mouse, not the icon: an icon that changes places leaves the window for a moment, and would
         // lose it. The button losing it also means that letting go isn't a click.
@@ -50,13 +51,14 @@ public partial class TaskbarWindow
             return;
         }
         Panel.SetZIndex(container, 1);
-        MoveDrag(e.GetPosition(TaskList).X);
+        SlideOf(container, SlideNow(container));
+        SmoothIcon(container, true);
+        Theme.Frames.Start(OnDragFrame);
     }
 
     private void TaskList_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_drag is null) return;
-        MoveDrag(e.GetPosition(TaskList).X);
+        if (_drag is { } drag) drag.X = e.GetPosition(TaskList).X; // a mouse reports more often, and less evenly, than the screen shows
     }
 
     private void TaskList_MouseUp(object sender, MouseButtonEventArgs e)
@@ -81,14 +83,19 @@ public partial class TaskbarWindow
         Closed += (_, _) =>
         {
             _groupDelay.Stop();
+            Theme.Frames.Stop(OnDragFrame);
             _drag = null;
         };
     }
 
-    private void MoveDrag(double x)
+    private void OnDragFrame(double ms)
     {
-        if (_drag is not { } drag) return;
-        drag.X = x;
+        if (_drag is not { } drag)
+        {
+            Theme.Frames.Stop(OnDragFrame);
+            return;
+        }
+        double x = drag.X;
 
         BarItem? over = null;
         if (IconAcross(x) is var (item, into) && item != drag.Item)
@@ -108,7 +115,9 @@ public partial class TaskbarWindow
             if (over is not null) _groupDelay.Start();
         }
 
-        if (Container(drag.Item) is { } dragged) SlideOf(dragged, x - drag.Grip - PlaceOf(dragged));
+        // Catches up with the cursor within a few frames, which also hides the small distance it took to become a drag.
+        drag.Drawn += (x - drag.Grip - drag.Drawn) * (1 - Math.Exp(-ms / 22));
+        if (Container(drag.Item) is { } dragged) SlideOf(dragged, drag.Drawn - PlaceOf(dragged));
     }
 
     // An app onto an app, or into a group; a group stays whole and gaps stay gaps.
@@ -139,6 +148,7 @@ public partial class TaskbarWindow
     {
         if (_drag is not { } drag) return;
         _drag = null;
+        Theme.Frames.Stop(OnDragFrame);
         _groupDelay.Stop();
         if (Mouse.Captured == TaskList) Mouse.Capture(null);
 
@@ -192,19 +202,16 @@ public partial class TaskbarWindow
     private static void SlideOf(FrameworkElement container, double x)
     {
         if (Slide(container) is not { } slide) return;
-        slide.BeginAnimation(TranslateTransform.XProperty, null);
+        Theme.Motion.Halt(slide, TranslateTransform.XProperty);
         slide.X = x;
     }
 
     private void SlideHome(FrameworkElement container, double from)
     {
-        SlideOf(container, 0);
-        if (from == 0 || !Theme.Motion.Enabled || Slide(container) is not { } slide) return;
+        if (Slide(container) is not { } slide) return;
         // Icons between whole pixels tremble when they're drawn pixel for pixel.
         SmoothIcon(container, true);
-        var move = new DoubleAnimation(from, 0, Theme.Motion.Ms(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
-        move.Completed += (_, _) => { if (slide.X == 0) SmoothIcon(container, false); };
-        slide.BeginAnimation(TranslateTransform.XProperty, move);
+        Theme.Motion.To(slide, TranslateTransform.XProperty, 0, 260, from: from, done: () => SmoothIcon(container, false));
     }
 
     private void SmoothIcon(FrameworkElement container, bool on)

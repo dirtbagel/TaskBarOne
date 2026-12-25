@@ -1,3 +1,5 @@
+using TaskBarOne.Theme;
+
 namespace TaskBarOne.Fan;
 
 /// <summary>The fan's shape and movement. Only numbers, so it can be tested anywhere.</summary>
@@ -21,11 +23,11 @@ internal static class FanMath
         Math.Clamp((int)Math.Floor((room - first) / step) + 1, Math.Min(1, count), count);
 
     /// <summary>
-    /// Opening, from 0 to 1 over time 0 to 1: quick off the mark, a touch too far, and back. Far entries have further to
-    /// go in the same time, which is what makes it unfold rather than just appear.
+    /// Opening, from 0 to 1 over time 0 to 1: quick off the mark and gently into place. Far entries have further to go in the
+    /// same time, which is what makes it unfold rather than just appear.
     /// </summary>
-    public static double Unfold(double time) => time <= 0 ? 0 : time >= 1 ? 1 : 1 - Math.Exp(-6.6 * time) * Math.Cos(5.6 * time);
+    public static double Unfold(double time) => Curves.Out(time);
 
-    /// <summary>Closing, from 1 to 0: slow to leave, then gone.</summary>
-    public static double Fold(double time) => time <= 0 ? 1 : time >= 1 ? 0 : 1 - time * time;
+    /// <summary>Closing, from 1 to 0.</summary>
+    public static double Fold(double time) => 1 - Curves.InOut(time);
 }

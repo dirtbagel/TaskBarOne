@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using ManagedShell.AppBar;
 using TaskBarOne.Display;
@@ -181,57 +180,55 @@ public partial class TaskbarWindow
     private struct POINT { public int X, Y; }
     private struct RECT { public int Left, Top, Right, Bottom; }
 
-    private static TimeSpan AnimationTime(bool immediate)
+    private static double AnimationMs(bool immediate)
     {
         var s = AppSettings.Current;
-        return TimeSpan.FromMilliseconds(immediate || s.DockAnimation == DockAnimationOption.None || !Theme.Motion.Enabled
-            ? 0 : BaseAnimationMs / Math.Clamp(s.AnimationSpeed, 0.25, 4));
+        return immediate || s.DockAnimation == DockAnimationOption.None || !Theme.Motion.Enabled
+            ? 0 : BaseAnimationMs / Math.Clamp(s.AnimationSpeed, 0.25, 4);
     }
+
+    /// <summary>How far the bar is into hiding, 0 to 1: what says when the whole of it is over.</summary>
+    private static readonly DependencyProperty HiddenProperty = DependencyProperty.Register("Hidden", typeof(double), typeof(TaskbarWindow), new PropertyMetadata(0.0));
 
     private void Animate(bool shown, bool immediate)
     {
         var style = AppSettings.Current.DockAnimation;
         // A screen-wide strip shrinking to its middle looks odd: the bar fades instead.
         if (!IsDock && style == DockAnimationOption.Zoom) style = DockAnimationOption.Fade;
-        var duration = AnimationTime(immediate);
-
-        // Zoom overshoots a touch on the way in, so it pops rather than just grows.
-        IEasingFunction ease = shown && style == DockAnimationOption.Zoom
-            ? new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }
-            : shown ? new QuinticEase() : new CubicEase { EasingMode = EasingMode.EaseIn };
+        double ms = AnimationMs(immediate);
+        Func<double, double> curve = shown ? Theme.Curves.Out : Theme.Curves.InOut;
 
         double opacity = shown || style is DockAnimationOption.Slide or DockAnimationOption.None ? 1 : 0;
         double slide = shown || style is not (DockAnimationOption.Slide or DockAnimationOption.None) ? 0 : SlideDistance;
-        double scale = shown || style != DockAnimationOption.Zoom ? 1 : 0.4;
+        double scale = shown || style != DockAnimationOption.Zoom ? 1 : 0.7;
 
         UpdateBlur();
         TrackBlur(true);
         UpdateClockPill(immediate);
 
-        var fade = new DoubleAnimation(opacity, duration) { EasingFunction = ease };
-        fade.Completed += (_, _) =>
-        {
-            if (!_shown) LayoutGrid.Visibility = Visibility.Hidden;
-            TrackBlur(false);
-            UpdateBlur();
-        };
-        LayoutGrid.BeginAnimation(OpacityProperty, fade);
-
         foreach (var part in Sliders)
         {
             var parts = ((TransformGroup)part.RenderTransform).Children;
             var zoom = (ScaleTransform)parts[0];
-            zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, duration) { EasingFunction = ease });
-            zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = ease });
-            parts[1].BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slide, duration) { EasingFunction = ease });
+            Theme.Motion.To(zoom, ScaleTransform.ScaleXProperty, scale, ms, curve);
+            Theme.Motion.To(zoom, ScaleTransform.ScaleYProperty, scale, ms, curve);
+            Theme.Motion.To(parts[1], TranslateTransform.YProperty, slide, ms, curve);
         }
 
         if (TopEdge.RenderTransform is TranslateTransform edge)
         {
-            edge.BeginAnimation(TranslateTransform.YProperty,
-                new DoubleAnimation(slide * _appliedScale, duration) { EasingFunction = ease });
-            TopEdge.BeginAnimation(OpacityProperty, new DoubleAnimation(opacity, duration) { EasingFunction = ease });
+            Theme.Motion.To(edge, TranslateTransform.YProperty, slide * _appliedScale, ms, curve);
+            Theme.Motion.To(TopEdge, OpacityProperty, opacity, ms, curve);
         }
+
+        // Last, since with no time to take it ends right here. A slide doesn't change the opacity, but takes as long.
+        Theme.Motion.To(LayoutGrid, OpacityProperty, opacity, ms, curve);
+        Theme.Motion.To(this, HiddenProperty, shown ? 0 : 1, ms, curve, done: () =>
+        {
+            if (!_shown) LayoutGrid.Visibility = Visibility.Hidden;
+            TrackBlur(false);
+            UpdateBlur();
+        });
     }
 
     /// <summary>"Keep clock visible": a small clock in the corner while the rest is hidden, on the main bar.</summary>
@@ -242,12 +239,10 @@ public partial class TaskbarWindow
         _clockPillShown = show;
 
         if (show) ClockPill.Visibility = Visibility.Visible;
-        var fade = new DoubleAnimation(show ? 1 : 0, AnimationTime(immediate));
-        fade.Completed += (_, _) =>
+        Theme.Motion.To(ClockPill, OpacityProperty, show ? 1 : 0, AnimationMs(immediate), done: () =>
         {
             if (!_clockPillShown) ClockPill.Visibility = Visibility.Collapsed;
-        };
-        ClockPill.BeginAnimation(OpacityProperty, fade);
+        });
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)

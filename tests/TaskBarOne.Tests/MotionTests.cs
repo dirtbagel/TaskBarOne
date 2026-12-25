@@ -1,7 +1,6 @@
 using TaskBarOne.Display;
 using TaskBarOne.Fan;
-using TaskBarOne.Settings;
-using TaskBarOne.WindowMotion;
+using TaskBarOne.Theme;
 
 namespace TaskBarOne.Tests;
 
@@ -31,24 +30,45 @@ public class MotionTests
         Assert.InRange(FanMath.Unfold(0.999), 0.99, 1.01); // no jump at the end
     }
 
-    public static TheoryData<WindowOpening> Openings => [.. Enum.GetValues<WindowOpening>()];
-    public static TheoryData<WindowFocus> Focuses => [.. Enum.GetValues<WindowFocus>()];
-
-    // A window left a pixel out of place would be a bug people live with every day.
-    [Theory, MemberData(nameof(Openings))]
-    public void An_opening_window_always_ends_exactly_at_home(WindowOpening style)
+    // Choppiness and jolts, in numbers: no step may be out of proportion, and nothing may go past its end.
+    [Theory, InlineData(60), InlineData(170)]
+    public void Movement_is_even_and_never_goes_too_far(int hertz)
     {
-        Assert.Equal((0, 0), MotionPath.Opening(style, 1));
-        Assert.Equal((0, 0), MotionPath.Opening(style, 7));
-        var (x, y) = MotionPath.Opening(style, 0.99);
-        Assert.True(Math.Abs(x) < 0.5 && Math.Abs(y) < 0.5, $"{style} jumps {x},{y} at the end");
+        int steps = hertz / 5; // 200 ms
+        foreach (var curve in new Func<double, double>[] { Curves.Out, Curves.InOut })
+        {
+            Assert.Equal((0, 1), (curve(0), curve(1)));
+            for (int i = 1; i <= steps; i++) Assert.InRange(curve((double)i / steps) - curve((i - 1.0) / steps), 0, 3.0 / steps);
+        }
     }
 
-    [Theory, MemberData(nameof(Focuses))]
-    public void A_window_switched_to_is_never_drawn_smaller_than_it_is(WindowFocus style)
+    [Fact]
+    public void A_hop_starts_and_ends_at_rest()
     {
-        for (double t = 0; t <= 1.1; t += 0.01) Assert.InRange(MotionPath.Focus(style, t), 1, 1.05);
-        Assert.Equal(1, MotionPath.Focus(style, 1));
+        Assert.Equal((0, 0), (Curves.Hop(0), Curves.Hop(1)));
+        Assert.Equal(1, Curves.Hop(0.5), 6);
+        Assert.True(Curves.Hop(0.01) < 0.002 && Curves.Hop(0.99) < 0.002);
+    }
+
+    [Theory, InlineData(5.9), InlineData(16.7), InlineData(40)]
+    public void A_follower_arrives_without_overshooting_and_turns_without_a_jerk(double ms)
+    {
+        var f = new Follower(quickness: 24);
+        double before = 0, time = 0;
+        while (!f.Step(1, ms))
+        {
+            Assert.InRange(f.Value, before, 1);
+            before = f.Value;
+            Assert.True((time += ms) < 700);
+        }
+        Assert.Equal(1, f.Value);
+
+        // Sent back half way: it slows down first.
+        f = new Follower(24);
+        for (double t = 0; t < 60; t += 6) f.Step(1, 6);
+        double at = f.Value;
+        f.Step(0, 1);
+        Assert.True(Math.Abs(f.Value - at) < 0.02);
     }
 
     private static readonly MonitorMove.Box Main = new(0, 0, 2560, 1392), Second = new(2560, 0, 4480, 1032);

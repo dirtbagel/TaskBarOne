@@ -94,8 +94,7 @@ public partial class NoticeWindow : Window
 
     private void SlideIn()
     {
-        if (Theme.Motion.Enabled)
-            BeginAnimation(SlideProperty, new System.Windows.Media.Animation.DoubleAnimation(48, 0, Theme.Motion.Ms(320)) { EasingFunction = new System.Windows.Media.Animation.QuinticEase() });
+        Theme.Motion.To(this, SlideProperty, 0, 280, from: 48);
     }
 
     /// <summary>The right-hand corner of the main bar's screen, clear of the bar.</summary>

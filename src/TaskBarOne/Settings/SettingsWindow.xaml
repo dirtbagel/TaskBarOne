@@ -100,22 +100,12 @@
         <TextBlock Text="Windows" Style="{StaticResource SectionTitle}" />
         <Border x:Name="WindowMotionCard" Style="{StaticResource CardBox}">
         <StackPanel>
-            <s:SettingRow Title="Opening" Hint="How an app's window arrives">
-                <Border Style="{StaticResource Segments}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="OpenRise" GroupName="Opening" Content="Rise" Style="{StaticResource Segment}" Checked="Opening_Checked" />
-                        <RadioButton x:Name="OpenDrop" GroupName="Opening" Content="Drop" Style="{StaticResource Segment}" Checked="Opening_Checked" />
-                        <RadioButton x:Name="OpenGlide" GroupName="Opening" Content="Glide" Style="{StaticResource Segment}" Checked="Opening_Checked" />
-                        <RadioButton x:Name="OpenSpring" GroupName="Opening" Content="Spring" Style="{StaticResource Segment}" Checked="Opening_Checked" />
-                        <RadioButton x:Name="OpenWindows" GroupName="Opening" Content="Off" Style="{StaticResource Segment}" Checked="Opening_Checked" />
-                    </StackPanel>
-                </Border>
-            </s:SettingRow>
-            <s:SettingRow Title="Switching to">
+            <s:SettingRow Title="Switching to" Hint="How a window you pick on the bar comes to the front">
                 <Border Style="{StaticResource Segments}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="FocusSettle" GroupName="Focusing" Content="Settle" Style="{StaticResource Segment}" Checked="Focusing_Checked" />
-                        <RadioButton x:Name="FocusPop" GroupName="Focusing" Content="Pop" Style="{StaticResource Segment}" Checked="Focusing_Checked" />
+                        <RadioButton x:Name="FocusRise" GroupName="Focusing" Content="Rise" Style="{StaticResource Segment}" Checked="Focusing_Checked" />
+                        <RadioButton x:Name="FocusFade" GroupName="Focusing" Content="Fade" Style="{StaticResource Segment}" Checked="Focusing_Checked" />
                         <RadioButton x:Name="FocusWindows" GroupName="Focusing" Content="Off" Style="{StaticResource Segment}" Checked="Focusing_Checked" />
                     </StackPanel>
                 </Border>

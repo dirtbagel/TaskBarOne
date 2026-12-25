@@ -96,11 +96,11 @@ public partial class TaskbarWindow
     {
         if (on == _trackingBlur) return;
         _trackingBlur = on;
-        if (on) CompositionTarget.Rendering += OnBlurFrame;
-        else CompositionTarget.Rendering -= OnBlurFrame;
+        if (on) Theme.Frames.Start(OnBlurFrame);
+        else Theme.Frames.Stop(OnBlurFrame);
     }
 
-    private void OnBlurFrame(object? sender, EventArgs e)
+    private void OnBlurFrame(double ms)
     {
         if (_blurOn && UsesBlurHosts) ClipBlur();
     }
