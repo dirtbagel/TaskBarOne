@@ -227,7 +227,7 @@ for(const k of ['play','pause','nexttrack','previoustrack'])navigator.mediaSessi
     Start-Sleep 8
     foreach ($theme in 'Dark', 'Light') {
         Start-Bar @{ Layout = 'Dock'; Theme = $theme; Stacks = $stacks; Widgets = @(@{ Id = 'media'; Enabled = $true; Side = 'Tray' }) }
-        On 'Afternoon Light'; Start-Sleep 2; Bottom "popup-playing-$theme"; Away
+        foreach ($try in 1..10) { if (Find 'Afternoon Light') { break }; Start-Sleep 1 }; On 'Afternoon Light'; Start-Sleep 2; Bottom "popup-playing-$theme"; Away
         On 'Downloads'; Click; Start-Sleep 1; Bottom "fan-stack-$theme" 860; Point 60 200; Click; Start-Sleep 1
         On 'Tools'; Click; Start-Sleep 1; Bottom "fan-group-$theme" 560; Point 60 200; Click; Start-Sleep 1
         Stop-Bar "rest $theme"
@@ -257,10 +257,11 @@ if ($part -like 'memory*') {
     # A row of icons that nearly fits, at several sizes of the bar: memory has to stand still.
     $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
     Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
-    foreach ($size in 0.96, 0.98, 1, 1.01, 1.02, 1.03, 1.04, 1.06) {
+    $first = if ($part -like '*-2') { 1.0 } else { 0.9 }
+    foreach ($step in 0..19) { $size = [Math]::Round($first + $step * 0.005, 3)
         Start-Bar @{ IconSize = 'Large'; BarSize = $size }
-        $q = Get-Process -Id $app.Id; $m = $q.PrivateMemorySize64; $c = $q.CPU; Start-Sleep 4; $q.Refresh()
-        "note: size $size private $([int]($m / 1MB)) then $([int]($q.PrivateMemorySize64 / 1MB)) MB, processor $([int](($q.CPU - $c) * 25))% of one core" | Out-Host
+        $q = Get-Process -Id $app.Id; $m = $q.PrivateMemorySize64; $c = $q.CPU; Start-Sleep 3; $q.Refresh()
+        "note: size $size private $([int]($m / 1MB)) then $([int]($q.PrivateMemorySize64 / 1MB)) MB, processor $([int](($q.CPU - $c) * 33))% of one core" | Out-Host
         Stop-Process -Id $app.Id -Force; Start-Sleep 1 }
 }
 

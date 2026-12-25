@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [popups, rest, memory-before]
+        part: [rest, memory, memory-2, memory-before, memory-before-2]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
-      - if: matrix.part == 'memory-before'
+      - if: contains(matrix.part, 'before')
         run: git fetch --depth 1 origin main; Remove-Item src -Recurse; git checkout FETCH_HEAD -- src
       # No sound here: the volume pop-up is shown as if there were some.
       - shell: pwsh
