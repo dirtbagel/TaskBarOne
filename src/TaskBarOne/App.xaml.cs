@@ -80,6 +80,11 @@ public partial class App : Application
         // graphics driver into this process (that alone is ~150 MB of working set on NVIDIA). Live window
         // previews are composited by DWM, so they're unaffected.
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        Theme.Frames.Init();
+        // Every button's highlight fades, and should do so on the screen's beat.
+        foreach (var moved in new[] { System.Windows.Input.Mouse.MouseEnterEvent, System.Windows.Input.Mouse.MouseLeaveEvent })
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase), moved,
+                new System.Windows.Input.MouseEventHandler((_, _) => { if (Theme.Motion.Enabled) Theme.Frames.Keep(240); }));
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnFatalException;
@@ -150,7 +155,6 @@ public partial class App : Application
         }
 
         ListenForKeys();
-        _motion = new WindowMotion.WindowAnimator();
 
         // The highlight can follow the Windows accent colour, which can change while we run.
         try
@@ -174,7 +178,6 @@ public partial class App : Application
     }
 
     private WinNumberKeys? _winKeys;
-    private WindowMotion.WindowAnimator? _motion;
 
     // Win+number follows the main bar's order, which is how Windows numbers them.
     private void ListenForKeys()
@@ -402,7 +405,6 @@ public partial class App : Application
             _rebuildDelay.Stop();
             _recheckDelay.Stop();
             _iconDelay.Stop();
-            _motion?.Dispose();
             _updateTimer.Stop();
             _showSettingsWait?.Unregister(null);
             _winKeys?.Dispose();

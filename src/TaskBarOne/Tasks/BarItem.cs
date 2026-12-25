@@ -6,6 +6,7 @@ using TaskBarOne.Settings;
 using TaskBarOne.Theme;
 using TBPFLAG = ManagedShell.Interop.NativeMethods.TBPFLAG;
 using WindowState = ManagedShell.WindowsTasks.ApplicationWindow.WindowState;
+using TaskBarOne.WindowMotion;
 
 namespace TaskBarOne.Tasks;
 
@@ -214,8 +215,8 @@ public sealed class BarItem : INotifyPropertyChanged
         var windows = Windows;
         if (windows.Count == 0 || IsFolder) return;
         int at = windows.FindIndex(w => w.State == WindowState.Active);
-        if (at < 0) windows.OrderByDescending(Group.LastActivated).First().BringToFront();
-        else if (windows.Count > 1) windows[(at + by + windows.Count) % windows.Count].BringToFront();
+        if (at < 0) WindowSwitch.To(windows.OrderByDescending(Group.LastActivated).First());
+        else if (windows.Count > 1) WindowSwitch.To(windows[(at + by + windows.Count) % windows.Count]);
     }
 
     private bool _isLeaving;
@@ -270,11 +271,11 @@ public sealed class BarItem : INotifyPropertyChanged
         if (active is not null && !windows.Contains(active)) active = null;
 
         if (active is null)
-            windows.OrderByDescending(Group.LastActivated).First().BringToFront();
+            WindowSwitch.To(windows.OrderByDescending(Group.LastActivated).First());
         else if (windows.Count == 1)
             active.Minimize();
         else
-            windows[(windows.IndexOf(active) + 1) % windows.Count].BringToFront();
+            WindowSwitch.To(windows[(windows.IndexOf(active) + 1) % windows.Count]);
     }
 
     public void CloseAll()

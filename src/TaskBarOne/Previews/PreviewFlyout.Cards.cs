@@ -88,7 +88,9 @@ public partial class PreviewFlyout
         Mouse.Capture(null);
         // Let go beside the card isn't a click on it.
         if (!new Rect(card.RenderSize).Contains(e.GetPosition(card)) || WindowOf(sender) is not { } window) return;
-        window.BringToFront();
+        // While it's being peeked at, it's all there to see already: the window comes up behind that.
+        if (_peek?.Window == window.Handle) window.BringToFront();
+        else WindowSwitch.To(window);
         HideNow();
     }
 

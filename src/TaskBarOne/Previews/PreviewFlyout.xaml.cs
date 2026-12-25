@@ -42,12 +42,20 @@ public partial class PreviewFlyout : Window
 
     private double Rise => (double)GetValue(RiseProperty);
 
+    // From one icon to the next it glides along the bar rather than jumping: how far it still has to go, in device pixels.
+    private static readonly DependencyProperty GlideProperty = DependencyProperty.Register(
+        "Glide", typeof(double), typeof(PreviewFlyout), new PropertyMetadata(0.0, (d, _) => ((PreviewFlyout)d).Reposition()));
+
+    private double? _middle; // where its middle was last put
+    private bool _glides;    // it's on another icon now
+
     /// <param name="clear">Room to leave above the icon, in DIPs, so a name doesn't cover it once magnified.</param>
     public void ShowFor(BarItem item, FrameworkElement anchor, double clear)
     {
         _clear = clear;
         if (_item != item)
         {
+            _glides = IsVisible;
             if (_item is not null) _item.PropertyChanged -= OnItemChanged;
             _item = item;
             _item.PropertyChanged += OnItemChanged;
@@ -58,8 +66,10 @@ public partial class PreviewFlyout : Window
         if (!IsVisible)
         {
             // Rises the last few pixels, like the other pop-ups. The window itself moves, since live previews can't be faded.
-            if (Theme.Motion.Enabled)
-                BeginAnimation(RiseProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, Theme.Motion.Ms(200)) { EasingFunction = new System.Windows.Media.Animation.QuinticEase() });
+            Theme.Motion.To(this, RiseProperty, 0, 180, from: 10);
+            _middle = null;
+            Theme.Motion.Halt(this, GlideProperty);
+            SetValue(GlideProperty, 0.0);
             Show();
         }
         Reposition();
@@ -134,6 +144,15 @@ public partial class PreviewFlyout : Window
         int gap = (int)(8 * dpi.DpiScaleY), clear = ShowsName ? (int)(_clear * dpi.DpiScaleY) : 0;
         int x = (int)((topLeft.X + bottomRight.X) / 2 - w / 2.0);
         x = Math.Clamp(x, work.Left + gap, Math.Max(work.Left + gap, work.Right - w - gap));
+        if (_glides && _middle is { } was)
+        {
+            _glides = false;
+            Theme.Motion.To(this, GlideProperty, 0, 200, from: was - (x + w / 2.0)); // comes back in here, as each step does
+            return;
+        }
+        double glide = (double)GetValue(GlideProperty);
+        x += (int)Math.Round(glide);
+        _middle = x + w / 2.0;
         int rise = (int)(Rise * dpi.DpiScaleY);
         int y = (int)topLeft.Y - h - gap - clear + rise;
         if (y < work.Top) y = (int)bottomRight.Y + gap + clear - rise; // bar at the top of the screen

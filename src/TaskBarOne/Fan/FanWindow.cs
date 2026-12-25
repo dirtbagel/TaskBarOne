@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -39,7 +38,7 @@ internal sealed record FanEntry(string Label, Action Open)
 internal sealed class FanWindow : Window
 {
     private const double IconSize = 44, Step = 54, LabelWidth = 220, LabelGap = 10, Clear = 10;
-    private const double OpenMs = 460, CloseMs = 190, StaggerMs = 9;
+    private const double OpenMs = 340, CloseMs = 180, StaggerMs = 7;
     public const int MostEntries = 12;
 
     // Fully clear pixels of a window like this let the mouse through.
@@ -47,7 +46,7 @@ internal sealed class FanWindow : Window
 
     private readonly Canvas _canvas = new();
     private readonly List<Blade> _blades = [];
-    private readonly Stopwatch _clock = new();
+    private double _time; // since it began to open or close, in milliseconds
     private readonly DispatcherTimer _outside = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(60) };
     private readonly IntPtr _bar;
     private readonly bool _top;
@@ -258,12 +257,8 @@ internal sealed class FanWindow : Window
     {
         if (on == _moving || on && _closed) return;
         _moving = on;
-        if (on)
-        {
-            _lastFrame = null;
-            CompositionTarget.Rendering += OnFrame;
-        }
-        else CompositionTarget.Rendering -= OnFrame;
+        if (on) Frames.Start(OnFrame);
+        else Frames.Stop(OnFrame);
     }
 
     /// <summary>
@@ -280,19 +275,14 @@ internal sealed class FanWindow : Window
     private bool _opening = true;
     private int _frames;
 
-    private TimeSpan? _lastFrame;
     private int _framesBefore;
 
-    private void OnFrame(object? sender, EventArgs e)
+    private void OnFrame(double ms)
     {
-        var now = ((RenderingEventArgs)e).RenderingTime;
-        if (_lastFrame == now) return; // Rendering can fire more than once per frame
-        double ms = _lastFrame is { } last ? Math.Min((now - last).TotalMilliseconds, 50) : 16;
-        _lastFrame = now;
         // Time starts with the second frame. Drawing the first, with every name and icon in it, can take long enough to miss
         // half of the opening.
-        if (!_clock.IsRunning && ++_framesBefore >= 2) _clock.Restart();
-        double ease = 1 - Math.Exp(-ms / 40);
+        if (_folding || ++_framesBefore > 2) _time += ms;
+        double ease = 1 - Math.Exp(-ms / 55);
 
         bool busy = false;
         foreach (var blade in _blades)
@@ -311,11 +301,11 @@ internal sealed class FanWindow : Window
         {
             _opening = false;
             Prepaint(false);
-            if (Debug) Log.Error($"[motion] fan of {_blades.Count} opened in {_clock.ElapsedMilliseconds} ms, {_frames} frames");
+            if (Debug) Log.Error($"[motion] fan of {_blades.Count} opened in {_time:F0} ms, {_frames} frames");
         }
         busy |= moving;
         if (busy) return;
-        if (Debug && _folding) Log.Error($"[motion] fan closed in {_clock.ElapsedMilliseconds} ms, {_frames} frames");
+        if (Debug && _folding) Log.Error($"[motion] fan closed in {_time:F0} ms, {_frames} frames");
         Moving(false);
         if (_folding) Close();
     }
@@ -323,7 +313,7 @@ internal sealed class FanWindow : Window
     /// <summary>Puts every entry where it belongs at this moment. Returns whether there's more to come.</summary>
     private bool Move()
     {
-        double time = Motion.Enabled ? _clock.Elapsed.TotalMilliseconds : double.MaxValue;
+        double time = Motion.Enabled ? _time : double.MaxValue;
         bool busy = false;
         for (int i = 0; i < _blades.Count; i++)
         {
@@ -338,11 +328,11 @@ internal sealed class FanWindow : Window
             blade.Place.Y = _origin.Y + away * (_top ? 1 : -1);
             blade.Lean.Angle = lean * _aside * (_top ? -1 : 1);
             double grown = Math.Clamp(open, 0, 1);
-            double size = stays ? 1 + 0.35 * Math.Clamp(t, 0, 1) : 0.45 + 0.55 * grown;
-            blade.Size.ScaleX = blade.Size.ScaleY = size * (1 + 0.07 * blade.Hover);
-            blade.Body.Opacity = Math.Clamp(stays ? 1 - t : grown * 2.5, 0, 1);
+            double size = stays ? 1 + 0.18 * Curves.Out(t) : 0.6 + 0.4 * grown;
+            blade.Size.ScaleX = blade.Size.ScaleY = size * (1 + 0.06 * blade.Hover);
+            blade.Body.Opacity = Math.Clamp(stays ? 1 - t : grown * 2, 0, 1);
             // Names come once there's room between the entries.
-            blade.Label!.Opacity = stays ? 1 : Math.Clamp((grown - 0.55) / 0.35, 0, 1);
+            blade.Label!.Opacity = stays ? 1 : Math.Clamp((grown - 0.4) / 0.5, 0, 1);
         }
         return busy;
     }
@@ -354,7 +344,7 @@ internal sealed class FanWindow : Window
     {
         if (IsFolding) return;
         // Closed before it was fully open: from as far as it got.
-        _openedTo = Motion.Enabled ? Math.Clamp(FanMath.Unfold(_clock.Elapsed.TotalMilliseconds / OpenMs), 0, 1) : 1;
+        _openedTo = Motion.Enabled ? Math.Clamp(FanMath.Unfold(_time / OpenMs), 0, 1) : 1;
         _folding = true;
         FoldedAt = DateTime.UtcNow;
         _outside.Stop();
@@ -362,7 +352,7 @@ internal sealed class FanWindow : Window
         IsHitTestVisible = false;
         _frames = 0;
         Prepaint(true);
-        _clock.Restart();
+        _time = 0;
         Moving(true);
         Folding?.Invoke(this, EventArgs.Empty);
     }

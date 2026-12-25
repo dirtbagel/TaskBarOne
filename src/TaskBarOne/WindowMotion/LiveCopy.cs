@@ -46,7 +46,7 @@ internal sealed class LiveCopy : IDisposable
 
     /// <summary>Shows a part of the picture, stretched to fill a rectangle on screen.</summary>
     /// <param name="after">The window it goes right below, or -1 for on top of everything.</param>
-    public void Place(int x, int y, int width, int height, (int Left, int Top, int Right, int Bottom) part, IntPtr after, byte alpha = 255)
+    public void Place(int x, int y, int width, int height, (double Left, double Top, double Right, double Bottom) part, IntPtr after, byte alpha = 255)
     {
         // Windows can be asked for a part, but counts it from the window's clear resizing border while leaving that out of
         // the size it gives. So the whole picture is asked for, larger than this window, which cuts off the rest.

@@ -71,8 +71,7 @@ public partial class TaskbarWindow
     }
 
     private void RotateChevron(double angle) =>
-        ChevronRotation.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
-            new DoubleAnimation(angle, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase() });
+        Theme.Motion.To(ChevronRotation, System.Windows.Media.RotateTransform.AngleProperty, angle, 180);
 
     // ---- Tray icons: forward mouse input to the owning app, as the stock tray does. ----
 
@@ -248,7 +247,7 @@ public partial class TaskbarWindow
         VolumeFlyoutGlyph.Text = volume.Glyph;
         VolumeFlyoutText.Text = volume.IsMuted ? "Mute" : $"{volume.Percent}%";
         VolumeFlyoutBar.Opacity = volume.IsMuted ? 0.35 : 1;
-        VolumeFlyoutBar.BeginAnimation(WidthProperty, new DoubleAnimation(130 * volume.Percent / 100.0, Theme.Motion.Ms(90)));
+        Theme.Motion.To(VolumeFlyoutBar, WidthProperty, 130 * volume.Percent / 100.0, 120);
     }
 
     // ---- Show desktop ----

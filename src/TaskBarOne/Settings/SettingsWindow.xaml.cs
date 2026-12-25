@@ -69,18 +69,11 @@ public partial class SettingsWindow : Window
         }).IsChecked = true;
         AnimationSpeed.Value = _settings.AnimationSpeed;
 
-        (_settings.WindowOpening switch
-        {
-            WindowOpening.Windows => OpenWindows,
-            WindowOpening.Drop => OpenDrop,
-            WindowOpening.Glide => OpenGlide,
-            WindowOpening.Spring => OpenSpring,
-            _ => OpenRise,
-        }).IsChecked = true;
         (_settings.WindowFocus switch
         {
             WindowFocus.Windows => FocusWindows,
-            WindowFocus.Pop => FocusPop,
+            WindowFocus.Rise => FocusRise,
+            WindowFocus.Fade => FocusFade,
             _ => FocusSettle,
         }).IsChecked = true;
         WindowMotionCard.IsEnabled = Theme.Motion.Enabled;
@@ -139,17 +132,10 @@ public partial class SettingsWindow : Window
         _settings.Position = sender == PositionTop ? PositionOption.Top : PositionOption.Bottom;
     }
 
-    private void Opening_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        _settings.WindowOpening = sender == OpenWindows ? WindowOpening.Windows : sender == OpenDrop ? WindowOpening.Drop
-            : sender == OpenGlide ? WindowOpening.Glide : sender == OpenSpring ? WindowOpening.Spring : WindowOpening.Rise;
-    }
-
     private void Focusing_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        _settings.WindowFocus = sender == FocusWindows ? WindowFocus.Windows : sender == FocusPop ? WindowFocus.Pop : WindowFocus.Settle;
+        _settings.WindowFocus = sender == FocusWindows ? WindowFocus.Windows : sender == FocusRise ? WindowFocus.Rise : sender == FocusFade ? WindowFocus.Fade : WindowFocus.Settle;
     }
 
     private void Layout_Checked(object sender, RoutedEventArgs e)

@@ -8,6 +8,7 @@ using ManagedShell.WindowsTasks;
 using TaskBarOne.Pins;
 using TaskBarOne.Status;
 using TaskBarOne.Tasks;
+using TaskBarOne.WindowMotion;
 
 namespace TaskBarOne;
 
@@ -80,7 +81,7 @@ public partial class TaskbarWindow
             foreach (var window in windows)
             {
                 var entry = new MenuItem { Header = MenuText(window.Title), IsChecked = window.State == ApplicationWindow.WindowState.Active };
-                entry.Click += (_, _) => window.BringToFront();
+                entry.Click += (_, _) => WindowSwitch.To(window);
                 menu.Items.Add(entry);
             }
             menu.Items.Add(new Separator());

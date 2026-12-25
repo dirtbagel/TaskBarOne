@@ -1,6 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Windows.Media;
+using TaskBarOne.Theme;
 
 namespace TaskBarOne.WindowMotion;
 
@@ -10,11 +9,11 @@ namespace TaskBarOne.WindowMotion;
 /// </summary>
 internal sealed class WindowPeek
 {
-    private const double FadeMs = 130;
+    private const double FadeMs = 150;
     private readonly LiveCopy _copy;
     private readonly RECT _place;
     private readonly IntPtr _below;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private double _time;
     private bool _leaving;
     private double _shown, _from;
 
@@ -62,7 +61,7 @@ internal sealed class WindowPeek
     {
         if (_leaving) return;
         (_leaving, _from) = (true, _shown);
-        _clock.Restart();
+        _time = 0;
         Moving(true);
     }
 
@@ -72,15 +71,19 @@ internal sealed class WindowPeek
     {
         if (on == _moving) return;
         _moving = on;
-        if (on) CompositionTarget.Rendering += OnFrame;
-        else CompositionTarget.Rendering -= OnFrame;
+        if (on) Frames.Start(OnFrame);
+        else Frames.Stop(OnFrame);
     }
 
-    private void OnFrame(object? sender, EventArgs e) => Fade();
+    private void OnFrame(double ms)
+    {
+        _time += ms;
+        Fade();
+    }
 
     private void Fade()
     {
-        double t = Theme.Motion.Enabled ? Math.Min(1, _clock.Elapsed.TotalMilliseconds / FadeMs) : 1;
+        double t = Motion.Enabled ? Curves.InOut(_time / FadeMs) : 1;
         _shown = _leaving ? _from * (1 - t) : t;
         if (t >= 1) Moving(false);
         if (_leaving && t >= 1)
