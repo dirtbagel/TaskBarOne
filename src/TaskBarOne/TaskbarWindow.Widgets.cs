@@ -22,11 +22,6 @@ public partial class TaskbarWindow
     {
         if (!_isPrimary) return;
 
-        if (IsTop)
-        {
-            WidgetFlyout.Placement = PlacementMode.Bottom;
-            WidgetFlyout.VerticalOffset = 4;
-        }
         // The flyout stays while the cursor is on it, so it can hold controls.
         WidgetFlyoutBody.MouseEnter += (_, _) => _widgetFlyoutClose.Stop();
         WidgetFlyoutBody.MouseLeave += (_, _) => _widgetFlyoutClose.Start();
@@ -64,10 +59,11 @@ public partial class TaskbarWindow
             if (!_widgets.TryGetValue(entry.Id, out var pair))
             {
                 var widget = WidgetCatalog.Find(entry.Id)!.Create();
-                var host = new Border
+                var host = new Theme.HoverTile
                 {
                     Style = (Style)FindResource("HoverTile"),
                     Margin = new Thickness(1, 6, 1, 6),
+                    Presses = false,
                     Child = widget.Tile,
                 };
                 // A widget can hide itself (nothing playing, say): its tile's visibility is the host's.

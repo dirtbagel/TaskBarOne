@@ -52,12 +52,12 @@ public partial class SettingsWindow
         {
             Style = (Style)FindResource("PushButton"),
             Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
-            Padding = new Thickness(7, 8, 7, 8),
+            Padding = new Thickness(0), Width = 28,
             ToolTip = tip,
             IsEnabled = enabled,
             Content = new TextBlock
             {
-                Text = glyph, FontSize = 11, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"),
+                Text = glyph, FontSize = 11, Style = (Style)FindResource("Glyph"),
             },
         };
         AutomationProperties.SetName(button, tip);

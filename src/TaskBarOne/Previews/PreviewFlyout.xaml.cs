@@ -71,6 +71,7 @@ public partial class PreviewFlyout : Window
             Theme.Motion.Halt(this, GlideProperty);
             SetValue(GlideProperty, 0.0);
             Show();
+            Shell.WindowChrome.Colour(_hwnd); // the look may have changed since the last time
         }
         Reposition();
         // Not only when the layout next changes: on a slow start that was after the pop-up had been empty for a while.
@@ -141,7 +142,7 @@ public partial class PreviewFlyout : Window
         GetMonitorInfo(MonitorFromPoint(new POINT { X = (int)topLeft.X, Y = (int)topLeft.Y }, 2), ref info);
         var work = info.rcWork;
 
-        int gap = (int)(8 * dpi.DpiScaleY), clear = ShowsName ? (int)(_clear * dpi.DpiScaleY) : 0;
+        int gap = (int)((ShowsName ? 8 : 12) * dpi.DpiScaleY), clear = ShowsName ? (int)(_clear * dpi.DpiScaleY) : 0;
         int x = (int)((topLeft.X + bottomRight.X) / 2 - w / 2.0);
         x = Math.Clamp(x, work.Left + gap, Math.Max(work.Left + gap, work.Right - w - gap));
         if (_glides && _middle is { } was)

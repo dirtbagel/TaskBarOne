@@ -21,10 +21,6 @@ public partial class TaskbarWindow
         NotifyCollectionChangedEventHandler onItems = (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, TuckApps);
         _barItems.Items.CollectionChanged += onItems;
         Closed += (_, _) => _barItems.Items.CollectionChanged -= onItems;
-        OverflowFlyout.Placement = PlacementMode.Custom;
-        OverflowFlyout.PlacementTarget = OverflowButton;
-        OverflowFlyout.CustomPopupPlacementCallback = (popup, target, _) =>
-            [new(new Point(Math.Round((target.Width - popup.Width) / 2), Math.Round(IsTop ? target.Height : -popup.Height)), PopupPrimaryAxis.Horizontal)];
     }
 
     private void TuckApps()

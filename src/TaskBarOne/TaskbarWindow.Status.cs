@@ -209,13 +209,6 @@ public partial class TaskbarWindow
 
     private void InitVolumeFlyout()
     {
-        VolumeFlyout.Placement = IsTop ? System.Windows.Controls.Primitives.PlacementMode.Bottom : System.Windows.Controls.Primitives.PlacementMode.Top;
-        // Centred over the speaker; the pop-up is placed by its left edge.
-        VolumeFlyout.Opened += (_, _) =>
-        {
-            if (VolumeFlyout.Child is FrameworkElement body)
-                VolumeFlyout.HorizontalOffset = (StatusButton.ActualWidth * _appliedScale - body.ActualWidth - body.Margin.Left - body.Margin.Right) / 2;
-        };
         _volumeFlyoutTime.Tick += (_, _) =>
         {
             _volumeFlyoutTime.Stop();
@@ -246,7 +239,7 @@ public partial class TaskbarWindow
         var volume = _status.Volume;
         VolumeFlyoutGlyph.Text = volume.Glyph;
         VolumeFlyoutText.Text = volume.IsMuted ? "Mute" : $"{volume.Percent}%";
-        VolumeFlyoutBar.Opacity = volume.IsMuted ? 0.35 : 1;
+        VolumeFlyoutBar.Opacity = volume.IsMuted ? (double)FindResource("OffOpacity") : 1;
         Theme.Motion.To(VolumeFlyoutBar, WidthProperty, 130 * volume.Percent / 100.0, 120);
     }
 

@@ -165,10 +165,15 @@ if ($part -like 'settings*') {
         # How things answer the cursor and the keyboard.
         On 'General'; Click; On 'Check now'; Start-Sleep 1; Window 'hover-button' 'TaskBarOne settings'
         On 'Show seconds'; Start-Sleep 1; Window 'hover-toggle' 'TaskBarOne settings'
-        On 'Look'; Click; Point 700 520; Wheel 20; On 'Light'; Start-Sleep 1; Window 'hover-segment' 'TaskBarOne settings'
+        On 'Look'; Click; Point 700 520; Wheel 20; On 'Dot'; Start-Sleep 1; Window 'hover-segment' 'TaskBarOne settings'
         On 'Navy'; Start-Sleep 2; Window 'hover-swatch' 'TaskBarOne settings'
         On 'Colour as #RRGGBB'; Start-Sleep 1; Window 'hover-entry' 'TaskBarOne settings'
         foreach ($i in 1..14) { [Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 250; if ($i -in 2, 4, 6, 8, 10, 12) { Window "focus-$i" 'TaskBarOne settings' } }
+    }
+    if ($part -eq 'settings-dark') {
+        $file = Join-Path $env:TEMP 'copy.json'
+        On 'General'; Click; Start-Sleep 1; On 'Save a copy…'; Click; Start-Sleep 3; [Windows.Forms.SendKeys]::SendWait("$file{ENTER}"); Start-Sleep 2
+        On 'Restore…'; Click; Start-Sleep 3; [Windows.Forms.SendKeys]::SendWait("$file{ENTER}"); Start-Sleep 2; Shot 'confirm'; [Windows.Forms.SendKeys]::SendWait('{ESC}')
     }
     Stop-Bar $part
 }
@@ -190,7 +195,6 @@ if ($part -eq 'menus') {
     }
 }
 if ($part -eq 'popups') {
-    $one = [Windows.Forms.NotifyIcon]::new(); $one.Icon = [Drawing.SystemIcons]::Shield; $one.Text = 'Old app'; $one.Visible = $true
     Start-Process notepad; Start-Process notepad; Start-Sleep 2
     $grid = @(@{ Path = "$folder"; Sort = 'Newest'; View = 'Grid' })
     foreach ($theme in 'Dark', 'Light') {
@@ -202,11 +206,11 @@ if ($part -eq 'popups') {
         On 'RAM'; Start-Sleep 2; Bottom "popup-system-$theme"; Away
         On 'Show hidden icons'; Click; Start-Sleep 2; $r = Find 'Show hidden icons'; Point ([int]($r.X - 60)) ([int]($r.Y - 40)); Start-Sleep -Milliseconds 400; Bottom "popup-tray-$theme"; Point 60 200; Click; Start-Sleep 1
         On 'Network, volume and battery'; Wheel 1 120; Bottom "popup-volume-$theme"; Away; Start-Sleep 1
+        $one = [Windows.Forms.NotifyIcon]::new(); $one.Icon = [Drawing.SystemIcons]::Shield; $one.Text = 'Old app'; $one.Visible = $true
         $one.ShowBalloonTip(5000, 'Backup finished', 'All 214 files were copied to the external drive.', 'Info')
-        1..25 | ForEach-Object { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }; Bottom "popup-notice-$theme"
+        1..25 | ForEach-Object { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }; Bottom "popup-notice-$theme"; $one.Dispose()
         Stop-Bar "popups $theme"
     }
-    $one.Dispose()
 }
 if ($part -eq 'rest') {
     # Something to play, for the now-playing card.
@@ -231,11 +235,22 @@ for(const k of ['play','pause','nexttrack','previoustrack'])navigator.mediaSessi
     }
     $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
     Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
-    Start-Process msinfo32; Start-Process taskmgr
-    Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }
+    Start-Process msinfo32
+    Start-Bar @{ BarSize = 1.4; IconSize = 'Large'; Indicator = 'Dot' }
     On 'More apps'; Click; Start-Sleep 2; $r = Find 'More apps'; Point ([int]($r.X)) ([int]($r.Y - 90)); Start-Sleep -Milliseconds 400; Bottom 'popup-overflow' 560
     Stop-Bar 'overflow'
     foreach ($theme in 'Dark', 'Light') { '{ "Theme": "' + $theme + '" }' | Set-Content (Join-Path $data 'settings.json'); $app = Start-Process $exe '--test' -PassThru; Start-Sleep 6; Window "welcome-$theme" 'TaskBarOne has a new look'; Shot "welcome-full-$theme"; Stop-Bar "welcome $theme" }
+}
+
+if ($part -eq 'memory') {
+    function Say($when) { $q = Get-Process -Id $app.Id; "note: $when private $([int]($q.PrivateMemorySize64 / 1MB)) MB, working set $([int]($q.WorkingSet64 / 1MB)) MB, handles $($q.HandleCount)" | Out-Host }
+    $more = 'mspaint', 'charmap', 'control', 'dfrgui', 'magnify', 'mmc', 'msinfo32', 'narrator', 'osk', 'perfmon', 'taskmgr', 'cleanmgr', 'msconfig', 'mstsc', 'calc', 'odbcad32', 'iexpress', 'winver', 'eventvwr', 'colorcpl', 'dxdiag'
+    Pins $usual; Start-Bar @{ IconSize = 'Large' }; Say 'usual pins'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'usual'
+    Pins ($usual + @($more | Where-Object { Test-Path "C:\Windows\System32\$_.exe" } | ForEach-Object { , @($_, "C:\Windows\System32\$_.exe") }))
+    Start-Bar @{ IconSize = 'Large' }; Say 'many pins'; Start-Sleep 10; Say '10 s later'
+    Start-Process msinfo32; Start-Sleep 5; Say 'msinfo32 open'; Start-Process taskmgr; Start-Sleep 6; Say 'taskmgr open'; Start-Sleep 10; Say '10 s later'; Bottom 'many-pins' 160; Stop-Bar 'many'
+    Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with taskmgr open'; Start-Sleep 10; Say '10 s later'; Stop-Bar 'many, taskmgr'
+    Get-Process taskmgr | Stop-Process -Force; Start-Bar @{ IconSize = 'Large'; Indicator = 'Dot' }; Say 'started with msinfo32 only'; Stop-Bar 'many, msinfo32'
 }
 
 "--- log"; Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'not an app window|\[motion\]' }

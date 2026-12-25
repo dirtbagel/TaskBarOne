@@ -31,13 +31,13 @@ internal sealed class NowPlayingWidget : IWidget
     private readonly TextBlock _title = Text(12, "BarText"), _artist = Text(10.5, "BarTextDim");
     private readonly TextBlock _playGlyph = Glyph(), _cardPlayGlyph = Glyph(size: 14);
     private readonly Button _next, _cardPrev, _cardNext;
-    private readonly TextBlock _cardTitle = Text(13.5, "BarText"), _cardArtist = Text(12, "BarTextDim"),
-                               _cardAlbum = Text(11.5, "BarTextDim"), _elapsed = Text(11, "BarTextDim"),
-                               _total = Text(11, "BarTextDim");
+    private readonly TextBlock _cardTitle = Text(14, "BarText"), _cardArtist = Text(12, "BarTextDim"),
+                               _cardAlbum = Text(12, "BarTextDim"), _elapsed = Text(12, "BarTextDim"),
+                               _total = Text(12, "BarTextDim");
     private readonly Image _art = new() { Width = ArtSize, Height = ArtSize, Stretch = Stretch.UniformToFill };
     private readonly Image _tileArt = new() { Width = TileArtSize, Height = TileArtSize, Stretch = Stretch.UniformToFill };
     private readonly Border _tileArtHost;
-    private readonly TextBlock _app = Text(11.5, "BarTextDim");
+    private readonly TextBlock _app = Text(12, "BarTextDim");
     private readonly Border _progressFill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2), Width = 0 };
 
     private MediaManager? _manager;
@@ -90,7 +90,7 @@ internal sealed class NowPlayingWidget : IWidget
         DockPanel.SetDock(top.Children[0], Dock.Left);
 
         _progressFill.Background = Brush("BarText");
-        var ignore = Control(Text(11.5, "BarTextDim"), IgnoreApp);
+        var ignore = Control(Text(12, "BarTextDim"), IgnoreApp);
         ((TextBlock)ignore.Content).Text = "Ignore this app";
         ignore.ToolTip = "Now playing skips it from now on. Undo this in settings, under Widgets.";
         ignore.Margin = new Thickness(0, -6, -6, -6);
@@ -104,7 +104,6 @@ internal sealed class NowPlayingWidget : IWidget
         Details = new StackPanel
         {
             Width = ProgressWidth,
-            Margin = new Thickness(2),
             Children =
             {
                 top,
@@ -406,7 +405,7 @@ internal sealed class NowPlayingWidget : IWidget
     {
         if (button.IsEnabled == enabled) return;
         button.IsEnabled = enabled;
-        button.Opacity = enabled ? 1 : 0.35;
+        button.Opacity = enabled ? 1 : (double)Application.Current.Resources["OffOpacity"];
     }
 
     private static TextBlock Text(double size, string brush) =>

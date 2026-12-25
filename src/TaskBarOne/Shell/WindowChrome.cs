@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
 
 namespace TaskBarOne.Shell;
 
@@ -7,12 +9,23 @@ internal static class WindowChrome
 {
     public static void MakeFlyout(IntPtr hwnd)
     {
-        int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
-        SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-
+        KeepOutOfTheWay(hwnd);
         int round = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        int border = Theme.ThemeResources.IsLight ? 0x00D2CECE : 0x003E3A3A; // COLORREF (0x00BBGGRR)
+        Colour(hwnd);
+    }
+
+    /// <summary>Never in front, and not in Alt+Tab.</summary>
+    public static void KeepOutOfTheWay(IntPtr hwnd) =>
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+
+    /// <summary>Its border as the menus' one looks: that is see-through, which Windows' can't be, so it's mixed here.</summary>
+    public static void Colour(IntPtr hwnd)
+    {
+        var body = ((SolidColorBrush)Application.Current.Resources["FlyoutBackground"]).Color;
+        var edge = ((SolidColorBrush)Application.Current.Resources["FlyoutEdge"]).Color;
+        int Mix(byte under, byte over) => (int)Math.Round(under + (over - under) * edge.A / 255.0);
+        int border = Mix(body.R, edge.R) | Mix(body.G, edge.G) << 8 | Mix(body.B, edge.B) << 16; // COLORREF (0x00BBGGRR)
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
         int dark = Theme.ThemeResources.IsLight ? 0 : 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));

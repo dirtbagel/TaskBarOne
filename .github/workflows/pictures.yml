@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [settings-dark, settings-light, menus, popups, rest]
+        part: [settings-dark, settings-light, menus, popups, rest, memory]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:

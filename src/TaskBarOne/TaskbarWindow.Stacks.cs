@@ -178,16 +178,7 @@ public partial class TaskbarWindow
         var tiles = files.Select(StackTile).ToList();
         foreach (var tile in tiles) StackItems.Children.Add(tile);
 
-        // Centred over the icon, on the side away from the screen edge; WPF keeps it on screen near the corners.
         StackFlyout.PlacementTarget = button;
-        StackFlyout.Placement = PlacementMode.Custom;
-        StackFlyout.CustomPopupPlacementCallback = (popup, target, _) =>
-        [
-            // Whole pixels: half a pixel off, every glyph and icon in the flyout comes out smeared.
-            new CustomPopupPlacement(new Point(Math.Round((target.Width - popup.Width) / 2),
-                                               Math.Round(IsTop ? target.Height : -popup.Height)),
-                                     PopupPrimaryAxis.Horizontal),
-        ];
         StackFlyout.IsOpen = true;
 
         // Icons come from the shell one by one; the grid shows straight away and fills in. Each is asked for at
@@ -242,7 +233,7 @@ public partial class TaskbarWindow
 
     private Border StackTile(FileSystemInfo entry)
     {
-        var tile = new Border
+        var tile = new Theme.HoverTile
         {
             Style = (Style)FindResource("HoverTile"),
             Width = 84,
@@ -259,11 +250,11 @@ public partial class TaskbarWindow
                     new TextBlock
                     {
                         Text = entry.Name,
-                        FontSize = 11.5,
+                        FontSize = 12,
                         TextAlignment = TextAlignment.Center,
                         TextWrapping = TextWrapping.Wrap,
                         TextTrimming = TextTrimming.CharacterEllipsis,
-                        MaxHeight = 30,
+                        MaxHeight = 32,
                         Foreground = (Brush)FindResource("BarText"),
                     },
                 },

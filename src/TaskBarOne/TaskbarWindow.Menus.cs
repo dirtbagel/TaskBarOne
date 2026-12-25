@@ -27,7 +27,7 @@ public partial class TaskbarWindow
     private ContextMenu NewMenu(FrameworkElement icon)
     {
         HidePreviews();
-        var menu = _openMenu = new ContextMenu { PlacementTarget = icon, Placement = IsTop ? PlacementMode.Bottom : PlacementMode.Top };
+        var menu = _openMenu = new ContextMenu { PlacementTarget = icon, Placement = PlacementMode.Custom, CustomPopupPlacementCallback = Centred(() => icon) };
         menu.Closed += (_, _) => RestartHideTimer();
         return menu;
     }
@@ -61,7 +61,7 @@ public partial class TaskbarWindow
         var recent = Shell.ShellInterop.GetRecentItems(group.AppId, 8);
         if (recent.Count > 0)
         {
-            menu.Items.Add(new MenuItem { Header = "Recent", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = "Recent", Style = (Style)FindResource("MenuHeading") });
             foreach (var (name, path) in recent)
             {
                 var entry = new MenuItem
@@ -93,7 +93,7 @@ public partial class TaskbarWindow
             menu.Items.Add(new Separator());
         }
 
-        var launch = new MenuItem { Header = MenuText(group.AppName), Icon = new Image { Source = group.Icon, Width = 16, Height = 16 } };
+        var launch = new MenuItem { Header = MenuText(group.AppName), Icon = MenuIcon(group.Icon, group.Pin) };
         launch.Click += (_, _) => item.Launch();
         menu.Items.Add(launch);
 
@@ -130,7 +130,7 @@ public partial class TaskbarWindow
         foreach (var other in others)
         {
             var entry = Entry(other.AppName, () => _taskGroups.PutTogether(app, other.Group));
-            entry.Icon = new Image { Source = other.Icon, Width = 16, Height = 16 };
+            entry.Icon = MenuIcon(other.Icon);
             with.Items.Add(entry);
         }
         return with;
@@ -181,8 +181,7 @@ public partial class TaskbarWindow
     {
         if (AppVolume.Of(windows) is not { } volume) return null;
 
-        var glyph = new TextBlock { FontSize = 15, Width = 20, VerticalAlignment = VerticalAlignment.Center };
-        glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        var glyph = new TextBlock { FontSize = 15, Width = 20, Style = (Style)FindResource("Glyph") };
         var mute = new Button { Content = glyph, Padding = new Thickness(5, 4, 1, 4), Margin = new Thickness(-7, -10, 2, -10), Style = (Style)FindResource("BarButton"), ToolTip = "Mute or unmute" };
         var slider = new Slider { Minimum = 0, Maximum = 100, Width = 132, Value = Math.Round(volume.Level * 100), IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("MenuSlider") };
         System.Windows.Automation.AutomationProperties.SetName(slider, "App volume");
@@ -211,7 +210,7 @@ public partial class TaskbarWindow
         {
             glyph.Text = VolumeStatus.GlyphFor((int)slider.Value, volume.IsMuted);
             level.Text = volume.IsMuted ? "Mute" : $"{slider.Value:0}%";
-            slider.Opacity = volume.IsMuted ? 0.45 : 1;
+            slider.Opacity = volume.IsMuted ? (double)FindResource("OffOpacity") : 1;
         }
     }
 }
