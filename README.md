@@ -140,6 +140,7 @@ Worth reporting as an issue if you hit them:
 - **v4: polish.** Lowest resource use: Windows events instead of polling, fewer repaints.
 - **1.0: the redesign.** One material everywhere, light and dark looks, app colours, new settings, first-start window.
 - **1.1: movement.** App groups and folder stacks in a real fan, animated windows, better previews, volume per app, dividers, and picking everything up again after sleep.
+- **1.1.1: smoother movement.** Everything moves in step with the screen, and windows you switch to come into view without a jolt.
 
 ## License
 
